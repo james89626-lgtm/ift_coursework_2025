@@ -1,0 +1,86 @@
+"""Unit tests for Pipeline B transformer module."""
+
+import pytest
+
+from modules.transformer.transformer import transform_prices, transform_financials
+
+
+class TestTransformPrices:
+    def test_returns_one_record_per_date(self):
+        raw = {
+            "symbol": "AAPL",
+            "prices": {"2024-01-02": 150.0, "2024-01-03": 151.5},
+            "shares_outstanding": 1_000_000,
+        }
+        records = transform_prices(raw)
+        assert len(records) == 2
+
+    def test_record_fields_are_correct(self):
+        raw = {
+            "symbol": "AAPL ",
+            "prices": {"2024-01-02": 150.0},
+            "shares_outstanding": 500_000,
+        }
+        record = transform_prices(raw)[0]
+        assert record["symbol"] == "AAPL"
+        assert record["price_date"] == "2024-01-02"
+        assert record["closing_price"] == 150.0
+        assert record["shares_outstanding"] == 500_000
+
+    def test_empty_prices_returns_empty_list(self):
+        raw = {"symbol": "AAPL", "prices": {}, "shares_outstanding": None}
+        assert transform_prices(raw) == []
+
+
+class TestTransformFinancials:
+    def _make_bs(self, date="2024-09-30"):
+        return {
+            "data": {
+                "quarterlyReports": [
+                    {
+                        "fiscalDateEnding": date,
+                        "totalAssets": "300000000",
+                        "totalLiabilities": "150000000",
+                        "totalDebt": "50000000",
+                        "cashAndCashEquivalentsAtCarryingValue": "20000000",
+                    }
+                ]
+            }
+        }
+
+    def _make_inc(self, date="2024-09-30"):
+        return {
+            "data": {
+                "quarterlyReports": [
+                    {
+                        "fiscalDateEnding": date,
+                        "netIncome": "30000000",
+                        "ebitda": "45000000",
+                        "totalRevenue": "120000000",
+                    }
+                ]
+            }
+        }
+
+    def test_returns_one_record_per_matched_quarter(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert len(records) == 1
+
+    def test_book_value_computed_correctly(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["book_value"] == pytest.approx(150_000_000.0)
+
+    def test_unmatched_date_excluded(self):
+        records = transform_financials(self._make_bs("2024-09-30"), self._make_inc("2024-06-30"))
+        assert records[0]["net_income_ttm"] is None
+
+    def test_revenue_extracted_from_income_statement(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["revenue"] == pytest.approx(120_000_000.0)
+
+    def test_missing_value_returns_none(self):
+        bs = {"data": {"quarterlyReports": [{"fiscalDateEnding": "2024-09-30"}]}}
+        inc = {"data": {"quarterlyReports": [{"fiscalDateEnding": "2024-09-30"}]}}
+        records = transform_financials(bs, inc)
+        assert records[0]["total_assets"] is None
+        assert records[0]["book_value"] is None

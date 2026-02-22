@@ -1,0 +1,17 @@
+# API keys and secrets — do not commit
+a_pipeline/config/conf.yaml
+b_pipeline/config/conf.yaml
+c_pipeline/config/conf.yaml
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Coverage reports
+.coverage
+htmlcov/
