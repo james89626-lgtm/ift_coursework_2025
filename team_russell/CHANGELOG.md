@@ -1,5 +1,14 @@
 # Changelog - Team Russell
 
+## [0.3.0] - 2026-02-25
+### Added
+- 2025 rebalance date (Dec 31, 2025) with Sep 30, 2025 lag cutoff — 596 companies, 593 composite scores
+- 1 new unit test for `_safe_float` NaN handling (total: 33 tests)
+
+### Fixed
+- `_safe_float()` in `transformer.py` now returns `None` for `float('nan')` input — previously yfinance NaN values were stored as PostgreSQL NUMERIC NaN rather than NULL, causing `IS NULL` checks to return `False` while pandas still read the value as NaN, silently zeroing out all composite scores for the 2021 rebalance
+- Cleaned 1,954 existing PostgreSQL NUMERIC NaN values in `systematic_equity.financials` by replacing with proper NULL using `WHERE column = 'NaN'::numeric`
+
 ## [0.2.0] - 2026-02-21
 ### Added
 - **Quality factor component**: ROE (Return on Equity = Net Income / Book Value)

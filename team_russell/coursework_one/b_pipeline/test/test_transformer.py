@@ -2,7 +2,19 @@
 
 import pytest
 
-from modules.transformer.transformer import transform_prices, transform_financials
+from modules.transformer.transformer import transform_prices, transform_financials, _safe_float
+
+
+class TestSafeFloat:
+    def test_nan_input_returns_none(self):
+        # float('nan') must become None so PostgreSQL stores NULL, not NUMERIC NaN
+        assert _safe_float(float("nan")) is None
+
+    def test_none_input_returns_none(self):
+        assert _safe_float(None) is None
+
+    def test_valid_string_converts(self):
+        assert _safe_float("123.45") == pytest.approx(123.45)
 
 
 class TestTransformPrices:

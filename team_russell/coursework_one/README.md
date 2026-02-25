@@ -189,11 +189,11 @@ Run tests per pipeline (each pipeline has its own module namespace):
 
 ```bash
 cd a_pipeline && python -m pytest test/ -v   # 6 tests
-cd b_pipeline && python -m pytest test/ -v   # 8 tests
+cd b_pipeline && python -m pytest test/ -v   # 11 tests
 cd c_pipeline && python -m pytest test/ -v   # 18 tests
 ```
 
-Total: **32 tests, 0 failures**.
+Total: **35 tests, 0 failures**.
 
 ## Output Schema
 
@@ -227,6 +227,7 @@ Total: **32 tests, 0 failures**.
 | 2022 | 583 | 423 |
 | 2023 | 596 | 594 |
 | 2024 | 596 | 596 |
+| 2025 | 596 | 593 |
 
 ## Infrastructure Ports
 

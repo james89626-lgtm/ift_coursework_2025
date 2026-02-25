@@ -7,9 +7,10 @@ logger = logging.getLogger(__name__)
 
 
 def _safe_float(value) -> Optional[float]:
-    """Convert a value to float, returning None if not possible."""
+    """Convert a value to float, returning None if not possible or NaN."""
     try:
-        return float(value)
+        result = float(value)
+        return None if result != result else result  # NaN != NaN is True
     except (TypeError, ValueError):
         return None
 
