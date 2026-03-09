@@ -100,7 +100,11 @@ def compute_raw_metrics(df: pd.DataFrame) -> pd.DataFrame:
     """
     df = df.copy()
 
-    price = df["closing_price"]
+    # London-listed stocks (suffix .L) quote in pence (GBX); convert to GBP
+    # so price-based metrics are consistent with financials reported in GBP.
+    is_london = df["symbol"].str.strip().str.endswith(".L")
+    price = df["closing_price"].where(~is_london, df["closing_price"] / 100)
+
     shares = df["shares_outstanding"]
     net_income = df["net_income_ttm"]
     total_assets = df["total_assets"]

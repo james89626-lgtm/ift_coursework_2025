@@ -304,6 +304,36 @@ class TestComputeRawMetricsExtra:
         result = compute_raw_metrics(df)
         assert np.isnan(result.loc[0, "bp"])
 
+    def test_london_stock_price_converted_from_pence_to_gbp(self):
+        # .L stocks are quoted in pence (GBX); closing_price should be /100
+        # before computing price-based metrics like bp.
+        df = _sample_df()
+        df.loc[0, "symbol"] = "RIO.L"
+        # closing_price = 5000 GBX (pence) => effective price = 50 GBP
+        df.loc[0, "closing_price"] = 5000.0
+        df.loc[0, "book_value"] = 100e6
+        result = compute_raw_metrics(df)
+        # bp should use price=50, not 5000
+        assert result.loc[0, "bp"] == pytest.approx(100e6 / 50.0)
+
+    def test_non_london_stock_price_unchanged(self):
+        # Non-.L stocks should not be divided by 100
+        df = _sample_df()
+        df.loc[0, "symbol"] = "AAPL"
+        df.loc[0, "closing_price"] = 180.0
+        df.loc[0, "book_value"] = 100e6
+        result = compute_raw_metrics(df)
+        assert result.loc[0, "bp"] == pytest.approx(100e6 / 180.0)
+
+    def test_london_market_cap_uses_gbp_price(self):
+        # market_cap for .L stock should use GBP price (pence / 100)
+        df = _sample_df()
+        df.loc[0, "symbol"] = "SHEL.L"
+        df.loc[0, "closing_price"] = 2800.0  # 2800 GBX = 28 GBP
+        df.loc[0, "shares_outstanding"] = 10_000_000
+        result = compute_raw_metrics(df)
+        assert result.loc[0, "market_cap"] == pytest.approx(28.0 * 10_000_000)
+
 
 # ---------------------------------------------------------------------------
 # _assign_groups
