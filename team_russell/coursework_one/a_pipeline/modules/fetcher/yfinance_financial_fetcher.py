@@ -1,7 +1,8 @@
 """Fetch annual financial statement data from Yahoo Finance.
 
-Uses annual balance sheet and income statement (up to 4 fiscal years),
-giving ~4 years of historical financial data per company.
+Uses annual balance sheet, income statement, and cash flow statement
+(up to 4 fiscal years), giving ~4 years of historical financial data
+per company.
 
 Returns data in the same structure as the Alpha Vantage fetcher so the
 downstream transformer is unchanged.
@@ -23,6 +24,7 @@ def _extract_bs_reports(ticker) -> list:
     """Extract annual balance sheet reports into standardised dicts.
 
     Uses ticker.balance_sheet which returns up to 4 fiscal year-end snapshots.
+    Includes current_assets and current_liabilities for the WCA quality metric.
     """
     try:
         bs = ticker.balance_sheet
@@ -48,6 +50,8 @@ def _extract_bs_reports(ticker) -> list:
                     "totalLiabilities": get("Total Liabilities Net Minority Interest"),
                     "totalDebt": total_debt,
                     "cashAndCashEquivalentsAtCarryingValue": get("Cash And Cash Equivalents"),
+                    "currentAssets": get("Current Assets"),
+                    "currentLiabilities": get("Current Liabilities"),
                 }
             )
         return reports
@@ -58,15 +62,39 @@ def _extract_bs_reports(ticker) -> list:
 
 
 def _extract_inc_reports(ticker) -> list:
-    """Extract annual income statement reports into standardised dicts.
+    """Extract annual income statement and cash flow reports into standardised dicts.
 
-    Uses ticker.financials which returns up to 4 fiscal year-end snapshots.
-    Net income and EBITDA here are already full-year figures (no TTM needed).
+    Uses ticker.financials (income) and ticker.cashflow (cash flow), both
+    returning up to 4 fiscal year-end snapshots matched by date.
+    Includes gross_profit (GPA metric) and free_cash_flow (CF/Y metric).
     """
     try:
         inc = ticker.financials
         if inc is None or inc.empty:
             return []
+
+        # Build a cash flow lookup by date for free_cash_flow
+        cf_by_date = {}
+        try:
+            cf = ticker.cashflow
+            if cf is not None and not cf.empty:
+                for col in cf.columns:
+                    date_str = str(col.date()) if hasattr(col, "date") else str(col)[:10]
+                    try:
+                        fcf = str(cf.loc["Free Cash Flow", col]) if "Free Cash Flow" in cf.index else None
+                    except Exception:
+                        fcf = None
+                    cf_by_date[date_str] = fcf
+        except Exception as exc:
+            logger.warning(f"Cash flow parse error: {exc}")
+
+        # Trailing annual dividend rate (single value, same for all report years)
+        annual_dividend_rate = None
+        try:
+            info = ticker.info
+            annual_dividend_rate = str(info.get("trailingAnnualDividendRate", 0.0) or 0.0)
+        except Exception:
+            annual_dividend_rate = "0.0"
 
         reports = []
         for col in inc.columns:
@@ -84,6 +112,9 @@ def _extract_inc_reports(ticker) -> list:
                     "netIncome": get("Net Income"),
                     "ebitda": get("EBITDA"),
                     "totalRevenue": get("Total Revenue"),
+                    "grossProfit": get("Gross Profit"),
+                    "freeCashFlow": cf_by_date.get(date_str),
+                    "annualDividendRate": annual_dividend_rate,
                 }
             )
         return reports
@@ -94,11 +125,12 @@ def _extract_inc_reports(ticker) -> list:
 
 
 def fetch_financials_yfinance(symbol: str) -> Optional[dict]:
-    """Fetch annual balance sheet and income statement for a symbol via yfinance.
+    """Fetch annual balance sheet, income statement, and cash flow for a symbol.
 
-    Fetches up to 4 years of annual data using ticker.balance_sheet and
-    ticker.financials. Returns data formatted to match the Alpha Vantage
-    transformer structure so the downstream pipeline is unchanged.
+    Fetches up to 4 years of annual data using ticker.balance_sheet,
+    ticker.financials, and ticker.cashflow. Returns data formatted to match
+    the Alpha Vantage transformer structure so the downstream pipeline is
+    unchanged.
 
     Args:
         symbol: Ticker symbol.

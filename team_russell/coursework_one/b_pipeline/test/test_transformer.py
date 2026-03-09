@@ -55,6 +55,8 @@ class TestTransformFinancials:
                         "totalLiabilities": "150000000",
                         "totalDebt": "50000000",
                         "cashAndCashEquivalentsAtCarryingValue": "20000000",
+                        "currentAssets": "80000000",
+                        "currentLiabilities": "40000000",
                     }
                 ]
             }
@@ -69,6 +71,9 @@ class TestTransformFinancials:
                         "netIncome": "30000000",
                         "ebitda": "45000000",
                         "totalRevenue": "120000000",
+                        "grossProfit": "60000000",
+                        "freeCashFlow": "25000000",
+                        "annualDividendRate": "0.96",
                     }
                 ]
             }
@@ -90,9 +95,28 @@ class TestTransformFinancials:
         records = transform_financials(self._make_bs(), self._make_inc())
         assert records[0]["revenue"] == pytest.approx(120_000_000.0)
 
+    def test_gross_profit_extracted(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["gross_profit"] == pytest.approx(60_000_000.0)
+
+    def test_free_cash_flow_extracted(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["free_cash_flow"] == pytest.approx(25_000_000.0)
+
+    def test_current_assets_and_liabilities_extracted(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["current_assets"] == pytest.approx(80_000_000.0)
+        assert records[0]["current_liabilities"] == pytest.approx(40_000_000.0)
+
+    def test_annual_dividend_rate_extracted(self):
+        records = transform_financials(self._make_bs(), self._make_inc())
+        assert records[0]["annual_dividend_rate"] == pytest.approx(0.96)
+
     def test_missing_value_returns_none(self):
         bs = {"data": {"quarterlyReports": [{"fiscalDateEnding": "2024-09-30"}]}}
         inc = {"data": {"quarterlyReports": [{"fiscalDateEnding": "2024-09-30"}]}}
         records = transform_financials(bs, inc)
         assert records[0]["total_assets"] is None
         assert records[0]["book_value"] is None
+        assert records[0]["gross_profit"] is None
+        assert records[0]["free_cash_flow"] is None

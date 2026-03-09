@@ -41,17 +41,19 @@ def transform_prices(raw: dict) -> list:
 
 
 def transform_financials(balance_sheet: dict, income_statement: dict) -> list:
-    """Align quarterly balance sheet and income statement into financial records.
+    """Align annual balance sheet and income statement into financial records.
 
     Matches reports by fiscal date. Only dates present in both sources
-    are included.
+    are included. Income statement records also carry cash flow fields
+    (free_cash_flow) and dividend data (annual_dividend_rate) fetched
+    alongside the income statement in Pipeline A.
 
     Args:
         balance_sheet: Raw dict from fetch_balance_sheet (contains 'data').
         income_statement: Raw dict from fetch_income_statement (contains 'data').
 
     Returns:
-        List of dicts with standardised financial fields per quarter.
+        List of dicts with standardised financial fields per fiscal year.
     """
     bs_reports = balance_sheet.get("data", {}).get("quarterlyReports", [])
     inc_reports = income_statement.get("data", {}).get("quarterlyReports", [])
@@ -72,9 +74,15 @@ def transform_financials(balance_sheet: dict, income_statement: dict) -> list:
         # Prefer totalDebt (current + long-term); fall back to longTermDebt
         total_debt = _safe_float(bs.get("totalDebt")) or _safe_float(bs.get("longTermDebt")) or 0.0
         cash = _safe_float(bs.get("cashAndCashEquivalentsAtCarryingValue"))
+        current_assets = _safe_float(bs.get("currentAssets"))
+        current_liabilities = _safe_float(bs.get("currentLiabilities"))
+
         net_income = _safe_float(inc.get("netIncome"))
         ebitda = _safe_float(inc.get("ebitda"))
         revenue = _safe_float(inc.get("totalRevenue"))
+        gross_profit = _safe_float(inc.get("grossProfit"))
+        free_cash_flow = _safe_float(inc.get("freeCashFlow"))
+        annual_dividend_rate = _safe_float(inc.get("annualDividendRate")) or 0.0
 
         book_value = None
         if total_assets is not None and total_liabilities is not None:
@@ -91,6 +99,11 @@ def transform_financials(balance_sheet: dict, income_statement: dict) -> list:
                 "ebitda_ttm": ebitda,
                 "book_value": book_value,
                 "revenue": revenue,
+                "gross_profit": gross_profit,
+                "free_cash_flow": free_cash_flow,
+                "current_assets": current_assets,
+                "current_liabilities": current_liabilities,
+                "annual_dividend_rate": annual_dividend_rate,
             }
         )
 

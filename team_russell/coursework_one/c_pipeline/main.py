@@ -1,8 +1,9 @@
 """Pipeline C — Value + Quality Composite Factor Computation.
 
 Reads processed price and financial data from PostgreSQL, computes
-composite factor scores (P/B, P/E, EV/EBITDA + ROE), and writes results
-back to systematic_equity.factor_values.
+sector-neutral composite factor scores (B/P, E/Y, CF/Y, DY, GPA, WCA,
+LTDE, ROA) using Amundi Section 2.3 z-score methodology, and writes
+results with quintile rankings back to systematic_equity.factor_values.
 
 Run yearly after Pipeline B has populated price_history and financials.
 
@@ -20,7 +21,7 @@ import yaml
 
 from modules.db_loader.data_loader import load_factor_inputs
 from modules.db_writer.factor_writer import FactorWriter
-from modules.factor.value_factor import run_value_factor
+from modules.factor.factor_model import run_factor_pipeline
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,7 +39,7 @@ def load_config() -> dict:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Pipeline C: Value Factor Computation")
+    parser = argparse.ArgumentParser(description="Pipeline C: Value + Quality Factor Computation")
     parser.add_argument(
         "--run-date",
         default=datetime.today().strftime("%Y-%m-%d"),
@@ -63,7 +64,7 @@ def main() -> None:
         )
         return
 
-    df = run_value_factor(df)
+    df = run_factor_pipeline(df)
 
     writer = FactorWriter(cfg["postgres"], args.run_date, run_id=run_id)
     writer.write(df)

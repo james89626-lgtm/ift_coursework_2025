@@ -62,19 +62,28 @@ class PostgresWriter:
         sql = text("""
             INSERT INTO systematic_equity.financials
                 (symbol, period_date, total_assets, total_liabilities,
-                 net_income_ttm, ebitda_ttm, total_debt, cash_and_equivalents, book_value, revenue)
+                 net_income_ttm, ebitda_ttm, total_debt, cash_and_equivalents,
+                 book_value, revenue, gross_profit, free_cash_flow,
+                 current_assets, current_liabilities, annual_dividend_rate)
             VALUES
                 (:symbol, :period_date, :total_assets, :total_liabilities,
-                 :net_income_ttm, :ebitda_ttm, :total_debt, :cash_and_equivalents, :book_value, :revenue)
+                 :net_income_ttm, :ebitda_ttm, :total_debt, :cash_and_equivalents,
+                 :book_value, :revenue, :gross_profit, :free_cash_flow,
+                 :current_assets, :current_liabilities, :annual_dividend_rate)
             ON CONFLICT (symbol, period_date) DO UPDATE SET
-                total_assets         = EXCLUDED.total_assets,
-                total_liabilities    = EXCLUDED.total_liabilities,
-                net_income_ttm       = EXCLUDED.net_income_ttm,
-                ebitda_ttm           = EXCLUDED.ebitda_ttm,
-                total_debt           = EXCLUDED.total_debt,
-                cash_and_equivalents = EXCLUDED.cash_and_equivalents,
-                book_value           = EXCLUDED.book_value,
-                revenue              = EXCLUDED.revenue
+                total_assets          = EXCLUDED.total_assets,
+                total_liabilities     = EXCLUDED.total_liabilities,
+                net_income_ttm        = EXCLUDED.net_income_ttm,
+                ebitda_ttm            = EXCLUDED.ebitda_ttm,
+                total_debt            = EXCLUDED.total_debt,
+                cash_and_equivalents  = EXCLUDED.cash_and_equivalents,
+                book_value            = EXCLUDED.book_value,
+                revenue               = EXCLUDED.revenue,
+                gross_profit          = EXCLUDED.gross_profit,
+                free_cash_flow        = EXCLUDED.free_cash_flow,
+                current_assets        = EXCLUDED.current_assets,
+                current_liabilities   = EXCLUDED.current_liabilities,
+                annual_dividend_rate  = EXCLUDED.annual_dividend_rate
         """)
 
         enriched = [{"symbol": symbol, **rec} for rec in records]

@@ -1,5 +1,6 @@
 """Load processed price and financial data from PostgreSQL for factor computation."""
 
+import calendar
 import logging
 from datetime import date
 
@@ -35,6 +36,8 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
       - The most recent closing price on or before the rebalance date.
       - The most recent annual financial report whose fiscal year-end is at
         least _LAG_MONTHS before the rebalance date (look-ahead bias prevention).
+      - The GICS sector from company_static for sector-neutral scoring and
+        eligibility filtering (Financials and Real Estate are excluded).
 
     Using DISTINCT ON instead of an exact date match correctly handles companies
     with non-December fiscal year-ends (e.g. Apple Sep 30, Microsoft Jun 30).
@@ -88,13 +91,19 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
                 total_debt,
                 cash_and_equivalents,
                 book_value,
-                revenue
+                revenue,
+                gross_profit,
+                free_cash_flow,
+                current_assets,
+                current_liabilities,
+                annual_dividend_rate
             FROM systematic_equity.financials
             WHERE period_date <= :lag_cutoff
             ORDER BY symbol, period_date DESC
         )
         SELECT
             f.symbol,
+            cs.gics_sector,
             p.closing_price,
             p.shares_outstanding,
             f.total_assets,
@@ -104,10 +113,16 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
             f.total_debt,
             f.cash_and_equivalents,
             f.book_value,
-            f.revenue
+            f.revenue,
+            f.gross_profit,
+            f.free_cash_flow,
+            f.current_assets,
+            f.current_liabilities,
+            f.annual_dividend_rate
         FROM latest_financials f
         JOIN latest_price p USING (symbol)
         JOIN eligible_companies e USING (symbol)
+        LEFT JOIN systematic_equity.company_static cs USING (symbol)
     """)
 
     # Compute the lag cutoff in Python to avoid SQLAlchemy/psycopg2 conflicts
@@ -116,7 +131,6 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
     lag_month = qdate.month - _LAG_MONTHS
     lag_year = qdate.year + (lag_month - 1) // 12
     lag_month = (lag_month - 1) % 12 + 1
-    import calendar
     lag_day = min(qdate.day, calendar.monthrange(lag_year, lag_month)[1])
     lag_cutoff = date(lag_year, lag_month, lag_day).isoformat()
 
@@ -130,6 +144,9 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
                 "lag_cutoff": lag_cutoff,
             }
         )
+
+    # Fill NULL gics_sector with a placeholder so sector logic handles it cleanly
+    df["gics_sector"] = df["gics_sector"].fillna("Unknown")
 
     logger.info(
         f"Loaded {len(df)} companies for {quarter_end_date} "

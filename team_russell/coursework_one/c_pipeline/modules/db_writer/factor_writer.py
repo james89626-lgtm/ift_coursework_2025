@@ -10,39 +10,53 @@ logger = logging.getLogger(__name__)
 
 _UPSERT_SQL = text("""
     INSERT INTO systematic_equity.factor_values
-        (symbol, period_date, run_id, market_cap, book_value, enterprise_value,
-         pb, pe, ev_ebitda, roe,
-         percentile_pb, percentile_pe, percentile_ev_ebitda, percentile_roe,
-         value_score, quality_score, composite_score)
+        (symbol, period_date, run_id, market_cap, book_value,
+         bp, ey, cfy, dy, gpa, wca, ltde, roa,
+         z_bp, z_ey, z_cfy, z_dy, z_gpa, z_wca, z_ltde, z_roa,
+         value_score, quality_score, composite_score,
+         composite_percentile, quintile)
     VALUES
-        (:symbol, :period_date, :run_id, :market_cap, :book_value, :enterprise_value,
-         :pb, :pe, :ev_ebitda, :roe,
-         :percentile_pb, :percentile_pe, :percentile_ev_ebitda, :percentile_roe,
-         :value_score, :quality_score, :composite_score)
+        (:symbol, :period_date, :run_id, :market_cap, :book_value,
+         :bp, :ey, :cfy, :dy, :gpa, :wca, :ltde, :roa,
+         :z_bp, :z_ey, :z_cfy, :z_dy, :z_gpa, :z_wca, :z_ltde, :z_roa,
+         :value_score, :quality_score, :composite_score,
+         :composite_percentile, :quintile)
     ON CONFLICT (symbol, period_date) DO UPDATE SET
-        run_id                = EXCLUDED.run_id,
-        market_cap            = EXCLUDED.market_cap,
-        book_value            = EXCLUDED.book_value,
-        enterprise_value      = EXCLUDED.enterprise_value,
-        pb                    = EXCLUDED.pb,
-        pe                    = EXCLUDED.pe,
-        ev_ebitda             = EXCLUDED.ev_ebitda,
-        roe                   = EXCLUDED.roe,
-        percentile_pb         = EXCLUDED.percentile_pb,
-        percentile_pe         = EXCLUDED.percentile_pe,
-        percentile_ev_ebitda  = EXCLUDED.percentile_ev_ebitda,
-        percentile_roe        = EXCLUDED.percentile_roe,
-        value_score           = EXCLUDED.value_score,
-        quality_score         = EXCLUDED.quality_score,
-        composite_score       = EXCLUDED.composite_score
+        run_id               = EXCLUDED.run_id,
+        market_cap           = EXCLUDED.market_cap,
+        book_value           = EXCLUDED.book_value,
+        bp                   = EXCLUDED.bp,
+        ey                   = EXCLUDED.ey,
+        cfy                  = EXCLUDED.cfy,
+        dy                   = EXCLUDED.dy,
+        gpa                  = EXCLUDED.gpa,
+        wca                  = EXCLUDED.wca,
+        ltde                 = EXCLUDED.ltde,
+        roa                  = EXCLUDED.roa,
+        z_bp                 = EXCLUDED.z_bp,
+        z_ey                 = EXCLUDED.z_ey,
+        z_cfy                = EXCLUDED.z_cfy,
+        z_dy                 = EXCLUDED.z_dy,
+        z_gpa                = EXCLUDED.z_gpa,
+        z_wca                = EXCLUDED.z_wca,
+        z_ltde               = EXCLUDED.z_ltde,
+        z_roa                = EXCLUDED.z_roa,
+        value_score          = EXCLUDED.value_score,
+        quality_score        = EXCLUDED.quality_score,
+        composite_score      = EXCLUDED.composite_score,
+        composite_percentile = EXCLUDED.composite_percentile,
+        quintile             = EXCLUDED.quintile
 """)
 
 _OUTPUT_COLS = [
     "symbol", "period_date", "run_id",
-    "market_cap", "book_value", "enterprise_value",
-    "pb", "pe", "ev_ebitda", "roe",
-    "percentile_pb", "percentile_pe", "percentile_ev_ebitda", "percentile_roe",
+    "market_cap", "book_value",
+    "bp", "ey", "cfy", "dy",
+    "gpa", "wca", "ltde", "roa",
+    "z_bp", "z_ey", "z_cfy", "z_dy",
+    "z_gpa", "z_wca", "z_ltde", "z_roa",
     "value_score", "quality_score", "composite_score",
+    "composite_percentile", "quintile",
 ]
 
 
@@ -68,13 +82,12 @@ class FactorWriter:
         """Upsert all rows from df into factor_values.
 
         Args:
-            df: Output DataFrame from value_factor.run_value_factor().
+            df: Output DataFrame from value_factor.run_factor_pipeline().
         """
         df = df.copy()
         df["period_date"] = self._quarter_end_date
         df["run_id"] = self._run_id
 
-        # Replace NaN/inf with None so PostgreSQL stores NULL (not 'NaN')
         def _clean(val):
             if val is None:
                 return None

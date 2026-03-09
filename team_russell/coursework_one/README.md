@@ -2,11 +2,11 @@
 
 ## Overview
 
-This project implements a **Value + Quality composite factor data pipeline** for the UCL IFT Big Data in Quantitative Finance coursework.
+This project implements an **8-metric Value + Quality composite factor data pipeline** for the UCL IFT Big Data in Quantitative Finance coursework.
 
-The pipeline ingests market and financial data for the 678-company investable universe, computes composite factor scores combining a **Value signal** (P/B, P/E, EV/EBITDA) and a **Quality signal** (ROE), and stores them for use in Coursework Two portfolio construction.
+The pipeline ingests market and financial data for the 678-company investable universe, computes sector-neutral composite factor scores using an inverse-normal z-score methodology, and stores them for use in Coursework Two portfolio construction.
 
-**Composite Score = 0.75 × Value Score + 0.25 × Quality Score**
+**Composite Score = 50% Value Z-Score + 50% Quality Z-Score**
 
 ## Architecture
 
@@ -15,7 +15,7 @@ PostgreSQL (systematic_equity.company_static — 678-company investable universe
         │
         ▼
 [Pipeline A] ◄── Yahoo Finance  (daily prices, 5 years)
-             ◄── Yahoo Finance  (annual financials: BS + IS, up to 4 years)
+             ◄── Yahoo Finance  (annual financials: BS + IS + CF, up to 4 years)
              ◄── Alpha Vantage  (alternative financial source, optional)
         │
         ├──────────────────────────────► MinIO (csreport bucket)
@@ -40,18 +40,25 @@ PostgreSQL (systematic_equity.company_static — 678-company investable universe
                                         │
                                         └──► PostgreSQL
                                              systematic_equity.factor_values
-                                             (P/B, P/E, EV/EBITDA, ROE,
+                                             (8 raw metrics, 8 z-scores,
                                               value_score, quality_score,
-                                              composite_score, run_id)
-                                             per company per year
+                                              composite_score, quintile)
+                                             per eligible company per year
 ```
 
 ## Factor Methodology
 
+### Eligibility Filter
+
+Applied before scoring at each rebalance date:
+- **EPS > 0** — loss-making firms excluded
+- **GICS Financials and Real Estate sectors excluded**
+
 ### Investment Universe
+
 - 678 companies from the coursework dataset
 - Static universe — no dynamic re-selection
-- Eligibility filter: companies with at least 4 years of annual financial data
+- Eligibility filter applied yearly; ~430 companies pass per rebalance
 
 ### Data Inputs
 
@@ -61,6 +68,9 @@ PostgreSQL (systematic_equity.company_static — 678-company investable universe
 | Total assets, total liabilities | Yahoo Finance | Annual |
 | Net income, EBITDA, revenue | Yahoo Finance | Annual |
 | Total debt, cash & equivalents | Yahoo Finance | Annual |
+| Gross profit, free cash flow | Yahoo Finance | Annual |
+| Current assets, current liabilities | Yahoo Finance | Annual |
+| Annual dividend rate | Yahoo Finance | Annual |
 
 ### Derived Variables
 
@@ -68,47 +78,61 @@ PostgreSQL (systematic_equity.company_static — 678-company investable universe
 |---|---|
 | Market Cap | Price × Shares Outstanding |
 | Book Value | Total Assets − Total Liabilities |
-| Enterprise Value | Market Cap + Total Debt − Cash |
-| ROE | Net Income / Book Value |
+| EPS | Net Income / Shares Outstanding |
 
-### Value Component (weight: 75%)
+### Sector-Neutral Scoring
 
-| Ratio | Formula | Eligibility |
+Each metric is scored **within GICS sector** using a 3-step transformation:
+
+1. **Winsorise** at 5th / 95th percentile within sector
+2. **Percentile rank** = rank / (N + 1), giving values strictly between 0 and 1
+3. **Inverse-normal z-score** = Φ⁻¹(percentile) via `scipy.stats.norm.ppf`
+
+Sectors with fewer than 5 eligible firms are pooled into a single group.
+
+### Value Component (weight: 50%)
+
+| Metric | Formula | Weight |
 |---|---|---|
-| P/B | Market Cap / Book Value | Book Value > 0 |
-| P/E | Market Cap / Net Income | Net Income > 0 |
-| EV/EBITDA | EV / EBITDA | EBITDA > 0 |
+| B/P | Book Value / Closing Price | 15% |
+| E/Y | EPS / Closing Price | 35% |
+| CF/Y | Free Cash Flow / Market Cap | 35% |
+| DY | Annual Dividend Rate / Price | 15% |
 
-Lower ratios → higher percentile scores.
-**Value Score** = mean of available value percentile scores.
+**Value Score** = weighted sum of per-metric z-scores (weights renormalised for missing metrics) → re-ranked across full universe → dimension z-score.
 
-### Quality Component (weight: 25%)
+### Quality Component (weight: 50%)
 
-| Metric | Formula | Eligibility |
+| Metric | Formula | Weight |
 |---|---|---|
-| ROE | Net Income / Book Value | Book Value > 0 |
+| GPA | Gross Profit / Total Assets | 33% |
+| WCA | Current Assets / Current Liabilities | 17% |
+| LTDE | −(Total Debt / Book Value) | 33% |
+| ROA | Net Income / Total Assets | 17% |
 
-Higher ROE → higher percentile score.
-**Quality Score** = Percentile_ROE.
+**Quality Score** = weighted sum of per-metric z-scores → re-ranked across full universe → dimension z-score.
 
-### Percentile Transformation
+### Composite Score
 
 ```
-Percentile = 1 − (Rank − 1) / (N − 1)
+Composite Raw = 0.5 × Value_Z + 0.5 × Quality_Z
+             (renormalised to full weight if one dimension missing)
+Composite Score = re-rank across universe → composite z-score
+Composite Percentile = rank / N  (0 to 1)
+Quintile: Q1 = top 20% (best), Q5 = bottom 20% (worst)
 ```
-
-Where N = number of eligible firms for that metric at each rebalance date.
 
 ### Rebalancing
 
 - Frequency: **yearly**
-- Rebalance date: **last trading day of each calendar year**
-- Financial data lagged 3 months to prevent look-ahead bias (US SEC allows up to 90 days for 10-K filing)
+- Rebalance date: **December 31 of each calendar year**
+- Financial data lagged 3 months to prevent look-ahead bias (US SEC 10-K filing window)
 
 ## Prerequisites
 
 - Docker + Docker Compose
 - Python 3.10+
+- Poetry (recommended) or pip
 - Alpha Vantage API key (free tier — optional, Yahoo Finance used by default)
 
 ## Setup
@@ -123,10 +147,13 @@ docker compose up --build postgres_db postgres_seed mongo_db miniocw minio_clien
 docker compose -f docker-compose.yml -f team_russell/coursework_one/docker-compose.kafka.yml up --build zookeeper_russell kafka_russell
 ```
 
-### 2. Create Russell tables in PostgreSQL
+### 2. Apply Russell schema to PostgreSQL
+
+Run via Docker exec (no local psql required):
 
 ```bash
-psql -h localhost -p 5439 -U postgres -d fift -f team_russell/coursework_one/static/create_russell_tables.sql
+docker exec -i postgres_db_cw psql -U postgres -d fift \
+  -f /dev/stdin < team_russell/coursework_one/static/create_russell_tables.sql
 ```
 
 Or via PgAdmin at http://localhost:5051 (admin@admin.com / root).
@@ -134,11 +161,18 @@ Or via PgAdmin at http://localhost:5051 (admin@admin.com / root).
 ### 3. Install Python dependencies
 
 ```bash
-pip install psycopg2-binary sqlalchemy "pymongo>=4.6" yfinance requests "confluent-kafka>=2.4" minio pyyaml "pydantic>=2.0" "pandas>=2.2" "numpy>=2.0" click
-pip install pytest pytest-cov flake8 black isort bandit
+cd team_russell/coursework_one
+poetry install
 ```
 
-> Dependencies are also declared in `pyproject.toml`. If using Poetry: `cd team_russell/coursework_one && poetry install`
+Or with pip:
+
+```bash
+pip install psycopg2-binary sqlalchemy "pymongo>=4.6" yfinance requests \
+  "confluent-kafka>=2.4" minio pyyaml "pydantic>=2.0" "pandas>=2.2" \
+  "numpy>=2.0" "scipy>=1.11" click
+pip install pytest pytest-cov
+```
 
 ### 4. Configure API keys
 
@@ -152,35 +186,29 @@ All commands are run from `team_russell/coursework_one/`.
 
 ```bash
 # Fetch everything (prices + financials) for all 678 companies
-python a_pipeline/main.py --mode all --lookback-years 5
+poetry run python a_pipeline/main.py --mode all --lookback-years 5
 
 # Prices only
-python a_pipeline/main.py --mode prices
+poetry run python a_pipeline/main.py --mode prices
 
 # Financials only (Yahoo Finance, default)
-python a_pipeline/main.py --mode financials
-
-# Financials only (Alpha Vantage — 25 req/day limit, takes weeks for full universe)
-python a_pipeline/main.py --mode financials --financial-source alphavantage
+poetry run python a_pipeline/main.py --mode financials
 ```
 
 ### Pipeline B — Process and store (run alongside Pipeline A)
 
 ```bash
-python b_pipeline/main.py
+poetry run python b_pipeline/main.py
+# Stop with Ctrl+C once Pipeline A finishes
 ```
 
 ### Pipeline C — Compute composite factor (run yearly)
 
 ```bash
-# Compute for a specific year-end date
-python c_pipeline/main.py --run-date 2024-12-31
-
-# Compute all four historical years
-python c_pipeline/main.py --run-date 2021-12-31
-python c_pipeline/main.py --run-date 2022-12-31
-python c_pipeline/main.py --run-date 2023-12-31
-python c_pipeline/main.py --run-date 2024-12-31
+poetry run python c_pipeline/main.py --run-date 2022-12-31
+poetry run python c_pipeline/main.py --run-date 2023-12-31
+poetry run python c_pipeline/main.py --run-date 2024-12-31
+poetry run python c_pipeline/main.py --run-date 2025-12-31
 ```
 
 ## Testing
@@ -188,12 +216,12 @@ python c_pipeline/main.py --run-date 2024-12-31
 Run tests per pipeline (each pipeline has its own module namespace):
 
 ```bash
-cd a_pipeline && python -m pytest test/ -v   # 6 tests
-cd b_pipeline && python -m pytest test/ -v   # 11 tests
-cd c_pipeline && python -m pytest test/ -v   # 18 tests
+cd a_pipeline && python -m pytest test/ -v   # 20 tests
+cd b_pipeline && python -m pytest test/ -v   # 15 tests
+cd c_pipeline && python -m pytest test/ -v   # 52 tests
 ```
 
-Total: **35 tests, 0 failures**.
+Total: **87 tests, 0 failures**.
 
 ## Output Schema
 
@@ -206,28 +234,30 @@ Total: **35 tests, 0 failures**.
 | run_id | Pipeline run identifier (timestamp) |
 | market_cap | Price × Shares Outstanding |
 | book_value | Total Assets − Total Liabilities |
-| enterprise_value | Market Cap + Total Debt − Cash |
-| pb | Price-to-Book ratio |
-| pe | Price-to-Earnings ratio |
-| ev_ebitda | EV/EBITDA ratio |
-| roe | Return on Equity |
-| percentile_pb | Cross-sectional percentile of P/B |
-| percentile_pe | Cross-sectional percentile of P/E |
-| percentile_ev_ebitda | Cross-sectional percentile of EV/EBITDA |
-| percentile_roe | Cross-sectional percentile of ROE |
-| value_score | Mean of value percentiles (0–1) |
-| quality_score | Percentile of ROE (0–1) |
-| composite_score | 0.75 × value_score + 0.25 × quality_score |
+| bp | Book-to-Price (B/P) |
+| ey | Earnings Yield (E/Y) |
+| cfy | Cash Flow Yield (CF/Y) |
+| dy | Dividend Yield (DY) |
+| gpa | Gross Profitability (GPA) |
+| wca | Working Capital Ratio (WCA) |
+| ltde | Negative Leverage (LTDE) |
+| roa | Return on Assets (ROA) |
+| z_bp … z_roa | Sector-neutral inverse-normal z-scores for each metric |
+| value_score | Dimension z-score for Value (B/P, E/Y, CF/Y, DY) |
+| quality_score | Dimension z-score for Quality (GPA, WCA, LTDE, ROA) |
+| composite_score | Universe z-score: 50% Value + 50% Quality |
+| composite_percentile | Rank / N (0–1); higher = better |
+| quintile | Q1 (top 20%, best) to Q5 (bottom 20%, worst) |
 
 ## Results
 
-| Year | Companies | Composite Scores |
-|---|---|---|
-| 2021 | 101 | 0 |
-| 2022 | 583 | 423 |
-| 2023 | 596 | 594 |
-| 2024 | 596 | 596 |
-| 2025 | 596 | 593 |
+| Year | Companies loaded | Eligible | Composite scores | Notes |
+|---|---|---|---|---|
+| 2021 | 101 | 1 | 0 | yfinance 4-year limit; 2021 data mostly unavailable |
+| 2022 | 583 | 181 | 181 | Partial data for Dec FY-end companies |
+| 2023 | 596 | 428 | 428 | ~85–86 per quintile |
+| 2024 | 597 | 435 | 435 | ~87 per quintile |
+| 2025 | 597 | 430 | 430 | ~86 per quintile |
 
 ## Infrastructure Ports
 
@@ -239,4 +269,3 @@ Total: **35 tests, 0 failures**.
 | MinIO UI    | 9001          | ift_bigdata / minio_password |
 | PgAdmin     | 5051          | admin@admin.com / root       |
 | Kafka       | 9092          | none                         |
-| Kafka UI    | 8080          | none                         |

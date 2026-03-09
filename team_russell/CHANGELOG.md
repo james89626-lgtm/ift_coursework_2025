@@ -1,5 +1,27 @@
 # Changelog - Team Russell
 
+## [0.4.0] - 2026-03-09
+### Added
+- **8-metric factor model**: Value (B/P 15%, E/Y 35%, CF/Y 35%, DY 15%) + Quality (GPA 33%, WCA 17%, LTDE 33%, ROA 17%)
+- **Sector-neutral scoring** (Amundi Section 2.3): winsorise at 5th/95th percentile within GICS sector -> percentile rank -> inverse-normal z-score; sectors with < 5 firms pooled
+- **Eligibility filter**: EPS > 0; Financials and Real Estate sectors excluded
+- **Quintile ranking**: Q1 (top 20% composite) to Q5 (bottom 20%)
+- `composite_percentile` and `quintile` columns in `factor_values`
+- 3 new indexes on `factor_values` (by rebalance_date, composite_score, quintile)
+- New `financials` columns: `gross_profit`, `free_cash_flow`, `current_assets`, `current_liabilities`, `annual_dividend_rate`
+- Per-metric z-score columns in `factor_values`: `z_bp`, `z_ey`, `z_cfy`, `z_dy`, `z_gpa`, `z_wca`, `z_ltde`, `z_roa`
+- `scipy` dependency for `norm.ppf` inverse-normal transformation
+- 10 new unit tests covering eligibility, raw metrics, sector pooling, weight renormalisation, quintiles (total: 43 tests)
+
+### Changed
+- Composite weights: 50% Value + 50% Quality (was 75% / 25%)
+- `value_score`, `quality_score`, `composite_score` now hold z-scores (unbounded) instead of 0-1 percentiles
+- `run_value_factor` renamed to `run_factor_pipeline`; backward-compatible alias kept
+- Removed old `factor_values` columns: `enterprise_value`, `pb`, `pe`, `ev_ebitda`, `roe`, `percentile_pb`, `percentile_pe`, `percentile_ev_ebitda`, `percentile_roe`
+- Pipeline A fetches `gross_profit`, `free_cash_flow`, `current_assets`, `current_liabilities`, `annual_dividend_rate` from yfinance
+- Pipeline B transformer and postgres_writer updated to store the 5 new financial fields
+- `data_loader.py` joins `company_static` to pull `gics_sector` for sector-neutral scoring
+
 ## [0.3.0] - 2026-02-25
 ### Added
 - 2025 rebalance date (Dec 31, 2025) with Sep 30, 2025 lag cutoff — 596 companies, 593 composite scores
