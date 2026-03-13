@@ -3,7 +3,6 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
-import pytest
 
 from modules.fetcher.yfinance_fetcher import fetch_prices
 from modules.fetcher.alpha_vantage_fetcher import fetch_balance_sheet, fetch_income_statement

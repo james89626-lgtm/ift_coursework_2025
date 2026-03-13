@@ -81,7 +81,11 @@ def _extract_inc_reports(ticker) -> list:
                 for col in cf.columns:
                     date_str = str(col.date()) if hasattr(col, "date") else str(col)[:10]
                     try:
-                        fcf = str(cf.loc["Free Cash Flow", col]) if "Free Cash Flow" in cf.index else None
+                        fcf = (
+                            str(cf.loc["Free Cash Flow", col])
+                            if "Free Cash Flow" in cf.index
+                            else None
+                        )
                     except Exception:
                         fcf = None
                     cf_by_date[date_str] = fcf

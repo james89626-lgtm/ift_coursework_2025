@@ -27,21 +27,21 @@ def _sample_df(n=6):
             "gics_sector": ["Technology", "Technology", "Health Care",
                             "Industrials", "Energy", "Technology"],
             "closing_price":     [100.0, 50.0, 200.0, 80.0, 60.0, 120.0],
-            "shares_outstanding":[1_000_000, 2_000_000, 500_000,
-                                  1_500_000, 1_200_000, 800_000],
+            "shares_outstanding": [1_000_000, 2_000_000, 500_000,
+                                   1_500_000, 1_200_000, 800_000],
             "total_assets":      [500e6, 300e6, 800e6, 200e6, 400e6, 600e6],
             "total_liabilities": [200e6, 250e6, 400e6, 100e6, 150e6, 250e6],
             "net_income_ttm":    [10e6,   8e6,  30e6,   6e6,  12e6,  20e6],
             "ebitda_ttm":        [20e6,  15e6,  50e6,  10e6,  18e6,  35e6],
             "total_debt":        [50e6,  80e6, 100e6,  30e6,  60e6,  70e6],
-            "cash_and_equivalents":[10e6, 5e6,  20e6,   8e6,  12e6,  15e6],
+            "cash_and_equivalents": [10e6, 5e6,  20e6,   8e6,  12e6,  15e6],
             "book_value":        [300e6,  50e6, 400e6, 100e6, 250e6, 350e6],
             "revenue":           [120e6, 100e6, 300e6,  80e6, 150e6, 200e6],
-            "gross_profit":      [ 60e6,  45e6, 150e6,  35e6,  70e6, 100e6],
-            "free_cash_flow":    [  8e6,   6e6,  25e6,   5e6,  10e6,  18e6],
-            "current_assets":    [ 80e6,  40e6, 120e6,  50e6,  90e6, 110e6],
-            "current_liabilities":[40e6,  35e6,  60e6,  25e6,  45e6,  55e6],
-            "annual_dividend_rate":[0.96, 0.0, 1.20, 0.0, 0.60, 0.0],
+            "gross_profit":      [60e6,  45e6, 150e6,  35e6,  70e6, 100e6],
+            "free_cash_flow":    [8e6,   6e6,  25e6,   5e6,  10e6,  18e6],
+            "current_assets":    [80e6,  40e6, 120e6,  50e6,  90e6, 110e6],
+            "current_liabilities": [40e6,  35e6,  60e6,  25e6,  45e6,  55e6],
+            "annual_dividend_rate": [0.96, 0.0, 1.20, 0.0, 0.60, 0.0],
         }
     )
 
@@ -149,8 +149,10 @@ class TestScoreAllMetrics:
     def test_small_sector_pooled(self):
         # Two 1-firm sectors get pooled together (n=2), enabling z-scores
         df = _sample_df()
-        df["gics_sector"] = ["Technology", "Technology", "Technology",
-                              "Technology", "Rare Sector A", "Rare Sector B"]
+        df["gics_sector"] = [
+            "Technology", "Technology", "Technology",
+            "Technology", "Rare Sector A", "Rare Sector B",
+        ]
         df = compute_raw_metrics(df)
         df = score_all_metrics(df)
         # Both small sectors end up in __pooled__ group with n=2 -> finite z-score
@@ -341,7 +343,6 @@ class TestComputeRawMetricsExtra:
 
 class TestAssignGroups:
     def test_large_sector_keeps_name(self):
-        df = _sample_df()  # Technology has 3 firms (>= 5 threshold needs 5, so pooled)
         # Build a df where one sector has >= 5 firms
         df2 = pd.concat([_sample_df(), _sample_df()], ignore_index=True)
         df2["gics_sector"] = ["Technology"] * 5 + ["Energy"] * 7
@@ -358,8 +359,10 @@ class TestAssignGroups:
 
     def test_multiple_small_sectors_all_pooled(self):
         df = _sample_df()
-        df["gics_sector"] = ["Technology", "Technology", "Technology",
-                              "Technology", "Rare A", "Rare B"]
+        df["gics_sector"] = [
+            "Technology", "Technology", "Technology",
+            "Technology", "Rare A", "Rare B",
+        ]
         groups = _assign_groups(df)
         assert groups.iloc[4] == "__pooled__"
         assert groups.iloc[5] == "__pooled__"

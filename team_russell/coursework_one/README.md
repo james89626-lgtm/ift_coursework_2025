@@ -218,10 +218,10 @@ Run tests per pipeline (each pipeline has its own module namespace):
 ```bash
 cd a_pipeline && python -m pytest test/ -v   # 20 tests
 cd b_pipeline && python -m pytest test/ -v   # 15 tests
-cd c_pipeline && python -m pytest test/ -v   # 52 tests
+cd c_pipeline && python -m pytest test/ -v   # 55 tests
 ```
 
-Total: **87 tests, 0 failures**.
+Total: **90 tests, 0 failures**.
 
 ## Output Schema
 
