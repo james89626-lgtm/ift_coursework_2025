@@ -216,12 +216,12 @@ poetry run python c_pipeline/main.py --run-date 2025-12-31
 Run tests per pipeline (each pipeline has its own module namespace):
 
 ```bash
-cd a_pipeline && python -m pytest test/ -v   # 20 tests
-cd b_pipeline && python -m pytest test/ -v   # 15 tests
-cd c_pipeline && python -m pytest test/ -v   # 55 tests
+cd a_pipeline && python -m pytest test/ -v   # 39 tests
+cd b_pipeline && python -m pytest test/ -v   # 37 tests
+cd c_pipeline && python -m pytest test/ -v   # 68 tests
 ```
 
-Total: **90 tests, 0 failures**.
+Total: **144 tests, 0 failures**.
 
 ## Output Schema
 
