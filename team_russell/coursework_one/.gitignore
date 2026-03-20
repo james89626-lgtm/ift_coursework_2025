@@ -15,3 +15,6 @@ venv/
 # Coverage reports
 .coverage
 htmlcov/
+
+# Sphinx build output
+docs/_build/

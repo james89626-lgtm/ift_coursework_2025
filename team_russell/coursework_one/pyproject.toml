@@ -29,6 +29,8 @@ flake8 = "^6.1"
 black = "^23.0"
 isort = "^5.12"
 bandit = "^1.7"
+sphinx = "^8.0"
+sphinx-rtd-theme = "^3.0"
 
 [tool.black]
 line-length = 100
