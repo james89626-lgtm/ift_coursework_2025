@@ -25,11 +25,11 @@ release = "0.5.0"
 # General configuration
 # ---------------------------------------------------------------------------
 extensions = [
-    "sphinx.ext.autodoc",       # pull docstrings from source
-    "sphinx.ext.napoleon",      # Google / NumPy docstring styles
-    "sphinx.ext.viewcode",      # link to highlighted source
-    "sphinx.ext.intersphinx",   # cross-reference Python stdlib
-    "sphinx.ext.todo",          # .. todo:: directives
+    "sphinx.ext.autodoc",  # pull docstrings from source
+    "sphinx.ext.napoleon",  # Google / NumPy docstring styles
+    "sphinx.ext.viewcode",  # link to highlighted source
+    "sphinx.ext.intersphinx",  # cross-reference Python stdlib
+    "sphinx.ext.todo",  # .. todo:: directives
 ]
 
 intersphinx_mapping = {
