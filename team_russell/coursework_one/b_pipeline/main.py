@@ -15,7 +15,6 @@ import sys
 from pathlib import Path
 
 import yaml
-
 from modules.db_writer.mongo_writer import MongoRawWriter
 from modules.db_writer.postgres_writer import PostgresWriter
 from modules.kafka_consumer.consumer import RawDataConsumer

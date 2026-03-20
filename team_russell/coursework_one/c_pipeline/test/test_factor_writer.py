@@ -3,38 +3,39 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
-
 from modules.db_writer.factor_writer import FactorWriter
 
 
 def _sample_df():
     """Minimal DataFrame with all columns expected by FactorWriter."""
-    return pd.DataFrame({
-        "symbol": ["AAPL"],
-        "market_cap": [100e6],
-        "book_value": [300e6],
-        "bp": [3.0],
-        "ey": [0.1],
-        "cfy": [0.08],
-        "dy": [0.0096],
-        "gpa": [0.12],
-        "wca": [2.0],
-        "ltde": [-0.167],
-        "roa": [0.02],
-        "z_bp": [0.5],
-        "z_ey": [0.3],
-        "z_cfy": [0.2],
-        "z_dy": [0.1],
-        "z_gpa": [0.4],
-        "z_wca": [0.3],
-        "z_ltde": [0.2],
-        "z_roa": [0.1],
-        "value_score": [0.8],
-        "quality_score": [0.6],
-        "composite_score": [0.7],
-        "composite_percentile": [0.9],
-        "quintile": [1],
-    })
+    return pd.DataFrame(
+        {
+            "symbol": ["AAPL"],
+            "market_cap": [100e6],
+            "book_value": [300e6],
+            "bp": [3.0],
+            "ey": [0.1],
+            "cfy": [0.08],
+            "dy": [0.0096],
+            "gpa": [0.12],
+            "wca": [2.0],
+            "ltde": [-0.167],
+            "roa": [0.02],
+            "z_bp": [0.5],
+            "z_ey": [0.3],
+            "z_cfy": [0.2],
+            "z_dy": [0.1],
+            "z_gpa": [0.4],
+            "z_wca": [0.3],
+            "z_ltde": [0.2],
+            "z_roa": [0.1],
+            "value_score": [0.8],
+            "quality_score": [0.6],
+            "composite_score": [0.7],
+            "composite_percentile": [0.9],
+            "quintile": [1],
+        }
+    )
 
 
 def _cfg():

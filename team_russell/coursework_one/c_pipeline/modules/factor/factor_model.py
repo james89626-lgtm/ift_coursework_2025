@@ -52,6 +52,7 @@ _QUALITY_WEIGHTS = {"gpa": 0.33, "wca": 0.17, "ltde": 0.33, "roa": 0.17}
 # Step 2 - Eligibility filter
 # ---------------------------------------------------------------------------
 
+
 def apply_eligibility_filter(df: pd.DataFrame) -> pd.DataFrame:
     """Remove ineligible firms: EPS <= 0 or GICS Financials / Real Estate.
 
@@ -75,6 +76,7 @@ def apply_eligibility_filter(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Step 3 - Raw metric computation
 # ---------------------------------------------------------------------------
+
 
 def compute_raw_metrics(df: pd.DataFrame) -> pd.DataFrame:
     """Compute 8 raw factor metrics and market_cap.
@@ -131,15 +133,9 @@ def compute_raw_metrics(df: pd.DataFrame) -> pd.DataFrame:
     valid_rev = revenue.notna() & (revenue > 0)
     valid_assets = total_assets.notna() & (total_assets > 0)
 
-    gross_margin = pd.Series(
-        np.where(valid_rev, gross_profit / revenue, np.nan), index=df.index
-    )
-    roa_arr = pd.Series(
-        np.where(valid_assets, net_income / total_assets, np.nan), index=df.index
-    )
-    profit_margin = pd.Series(
-        np.where(valid_rev, net_income / revenue, np.nan), index=df.index
-    )
+    gross_margin = pd.Series(np.where(valid_rev, gross_profit / revenue, np.nan), index=df.index)
+    roa_arr = pd.Series(np.where(valid_assets, net_income / total_assets, np.nan), index=df.index)
+    profit_margin = pd.Series(np.where(valid_rev, net_income / revenue, np.nan), index=df.index)
 
     # GPA = gross_margin x roa / profit_margin; fallback to gross_margin when
     # profit_margin is 0 or NaN to avoid division by zero
@@ -165,6 +161,7 @@ def compute_raw_metrics(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Step 4 - Sector-neutral 3-step scoring
 # ---------------------------------------------------------------------------
+
 
 def _assign_groups(df: pd.DataFrame) -> pd.Series:
     """Pool small sectors (< _SMALL_SECTOR_MIN firms) into '__pooled__'."""
@@ -230,6 +227,7 @@ def score_all_metrics(df: pd.DataFrame) -> pd.DataFrame:
 # Step 5 - Weighted dimension scores -> re-rank to dimension z-score
 # ---------------------------------------------------------------------------
 
+
 def _weighted_dimension(df: pd.DataFrame, z_cols: list, base_weights: dict) -> pd.Series:
     """Weighted sum of z-scores with renormalisation for missing metrics.
 
@@ -243,11 +241,7 @@ def _weighted_dimension(df: pd.DataFrame, z_cols: list, base_weights: dict) -> p
     """
     raw = pd.Series(np.nan, index=df.index, dtype=float)
     for i in df.index:
-        available = {
-            col: base_weights[col[2:]]
-            for col in z_cols
-            if pd.notna(df.loc[i, col])
-        }
+        available = {col: base_weights[col[2:]] for col in z_cols if pd.notna(df.loc[i, col])}
         if not available:
             continue
         total_w = sum(available.values())
@@ -291,6 +285,7 @@ def compute_quality_score(df: pd.DataFrame) -> pd.DataFrame:
 # Step 6 - Composite score, percentile, and quintile
 # ---------------------------------------------------------------------------
 
+
 def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
     """50% Value_Z + 50% Quality_Z -> re-rank -> composite_score, percentile, quintile.
 
@@ -309,9 +304,7 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
 
     composite_raw = pd.Series(np.nan, index=df.index, dtype=float)
     both = has_v & has_q
-    composite_raw[both] = (
-        0.5 * df.loc[both, "value_score"] + 0.5 * df.loc[both, "quality_score"]
-    )
+    composite_raw[both] = 0.5 * df.loc[both, "value_score"] + 0.5 * df.loc[both, "quality_score"]
     composite_raw[has_v & ~has_q] = df.loc[has_v & ~has_q, "value_score"]
     composite_raw[~has_v & has_q] = df.loc[~has_v & has_q, "quality_score"]
 
@@ -345,6 +338,7 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Orchestrator
 # ---------------------------------------------------------------------------
+
 
 def run_factor_pipeline(df: pd.DataFrame) -> pd.DataFrame:
     """Full pipeline: eligibility -> raw metrics -> sector z-scores -> composite.

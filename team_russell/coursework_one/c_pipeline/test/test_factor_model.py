@@ -3,19 +3,18 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from modules.factor.factor_model import (
+    _assign_groups,
+    _to_zscore,
+    _winsorise,
     apply_eligibility_filter,
-    compute_raw_metrics,
-    score_all_metrics,
-    compute_value_score,
-    compute_quality_score,
     compute_composite,
+    compute_quality_score,
+    compute_raw_metrics,
+    compute_value_score,
     run_factor_pipeline,
     run_value_factor,
-    _assign_groups,
-    _winsorise,
-    _to_zscore,
+    score_all_metrics,
 )
 
 
@@ -24,23 +23,28 @@ def _sample_df(n=6):
     return pd.DataFrame(
         {
             "symbol": [f"SYM{i}" for i in range(n)],
-            "gics_sector": ["Technology", "Technology", "Health Care",
-                            "Industrials", "Energy", "Technology"],
-            "closing_price":     [100.0, 50.0, 200.0, 80.0, 60.0, 120.0],
-            "shares_outstanding": [1_000_000, 2_000_000, 500_000,
-                                   1_500_000, 1_200_000, 800_000],
-            "total_assets":      [500e6, 300e6, 800e6, 200e6, 400e6, 600e6],
+            "gics_sector": [
+                "Technology",
+                "Technology",
+                "Health Care",
+                "Industrials",
+                "Energy",
+                "Technology",
+            ],
+            "closing_price": [100.0, 50.0, 200.0, 80.0, 60.0, 120.0],
+            "shares_outstanding": [1_000_000, 2_000_000, 500_000, 1_500_000, 1_200_000, 800_000],
+            "total_assets": [500e6, 300e6, 800e6, 200e6, 400e6, 600e6],
             "total_liabilities": [200e6, 250e6, 400e6, 100e6, 150e6, 250e6],
-            "net_income_ttm":    [10e6,   8e6,  30e6,   6e6,  12e6,  20e6],
-            "ebitda_ttm":        [20e6,  15e6,  50e6,  10e6,  18e6,  35e6],
-            "total_debt":        [50e6,  80e6, 100e6,  30e6,  60e6,  70e6],
-            "cash_and_equivalents": [10e6, 5e6,  20e6,   8e6,  12e6,  15e6],
-            "book_value":        [300e6,  50e6, 400e6, 100e6, 250e6, 350e6],
-            "revenue":           [120e6, 100e6, 300e6,  80e6, 150e6, 200e6],
-            "gross_profit":      [60e6,  45e6, 150e6,  35e6,  70e6, 100e6],
-            "free_cash_flow":    [8e6,   6e6,  25e6,   5e6,  10e6,  18e6],
-            "current_assets":    [80e6,  40e6, 120e6,  50e6,  90e6, 110e6],
-            "current_liabilities": [40e6,  35e6,  60e6,  25e6,  45e6,  55e6],
+            "net_income_ttm": [10e6, 8e6, 30e6, 6e6, 12e6, 20e6],
+            "ebitda_ttm": [20e6, 15e6, 50e6, 10e6, 18e6, 35e6],
+            "total_debt": [50e6, 80e6, 100e6, 30e6, 60e6, 70e6],
+            "cash_and_equivalents": [10e6, 5e6, 20e6, 8e6, 12e6, 15e6],
+            "book_value": [300e6, 50e6, 400e6, 100e6, 250e6, 350e6],
+            "revenue": [120e6, 100e6, 300e6, 80e6, 150e6, 200e6],
+            "gross_profit": [60e6, 45e6, 150e6, 35e6, 70e6, 100e6],
+            "free_cash_flow": [8e6, 6e6, 25e6, 5e6, 10e6, 18e6],
+            "current_assets": [80e6, 40e6, 120e6, 50e6, 90e6, 110e6],
+            "current_liabilities": [40e6, 35e6, 60e6, 25e6, 45e6, 55e6],
             "annual_dividend_rate": [0.96, 0.0, 1.20, 0.0, 0.60, 0.0],
         }
     )
@@ -49,6 +53,7 @@ def _sample_df(n=6):
 # ---------------------------------------------------------------------------
 # apply_eligibility_filter
 # ---------------------------------------------------------------------------
+
 
 class TestEligibilityFilter:
     def test_removes_eps_negative(self):
@@ -84,6 +89,7 @@ class TestEligibilityFilter:
 # ---------------------------------------------------------------------------
 # compute_raw_metrics
 # ---------------------------------------------------------------------------
+
 
 class TestComputeRawMetrics:
     def test_bp_equals_book_over_price(self):
@@ -132,6 +138,7 @@ class TestComputeRawMetrics:
 # score_all_metrics
 # ---------------------------------------------------------------------------
 
+
 class TestScoreAllMetrics:
     def test_z_score_columns_created(self):
         df = compute_raw_metrics(_sample_df())
@@ -150,8 +157,12 @@ class TestScoreAllMetrics:
         # Two 1-firm sectors get pooled together (n=2), enabling z-scores
         df = _sample_df()
         df["gics_sector"] = [
-            "Technology", "Technology", "Technology",
-            "Technology", "Rare Sector A", "Rare Sector B",
+            "Technology",
+            "Technology",
+            "Technology",
+            "Technology",
+            "Rare Sector A",
+            "Rare Sector B",
         ]
         df = compute_raw_metrics(df)
         df = score_all_metrics(df)
@@ -165,6 +176,7 @@ class TestScoreAllMetrics:
 # ---------------------------------------------------------------------------
 # compute_value_score / compute_quality_score
 # ---------------------------------------------------------------------------
+
 
 class TestDimensionScores:
     def test_value_score_present(self):
@@ -193,6 +205,7 @@ class TestDimensionScores:
 # ---------------------------------------------------------------------------
 # compute_composite
 # ---------------------------------------------------------------------------
+
 
 class TestComputeComposite:
     def _full_pipeline_to_scores(self):
@@ -232,14 +245,32 @@ class TestComputeComposite:
 # run_factor_pipeline (end-to-end)
 # ---------------------------------------------------------------------------
 
+
 class TestRunFactorPipeline:
     def test_returns_all_expected_columns(self):
         df = run_factor_pipeline(_sample_df())
         expected = [
-            "bp", "ey", "cfy", "dy", "gpa", "wca", "ltde", "roa",
-            "z_bp", "z_ey", "z_cfy", "z_dy", "z_gpa", "z_wca", "z_ltde", "z_roa",
-            "value_score", "quality_score", "composite_score",
-            "composite_percentile", "quintile",
+            "bp",
+            "ey",
+            "cfy",
+            "dy",
+            "gpa",
+            "wca",
+            "ltde",
+            "roa",
+            "z_bp",
+            "z_ey",
+            "z_cfy",
+            "z_dy",
+            "z_gpa",
+            "z_wca",
+            "z_ltde",
+            "z_roa",
+            "value_score",
+            "quality_score",
+            "composite_score",
+            "composite_percentile",
+            "quintile",
         ]
         for col in expected:
             assert col in df.columns, f"Missing column: {col}"
@@ -264,6 +295,7 @@ class TestRunFactorPipeline:
 # ---------------------------------------------------------------------------
 # compute_raw_metrics — additional metric coverage
 # ---------------------------------------------------------------------------
+
 
 class TestComputeRawMetricsExtra:
     def test_market_cap_is_price_times_shares(self):
@@ -341,6 +373,7 @@ class TestComputeRawMetricsExtra:
 # _assign_groups
 # ---------------------------------------------------------------------------
 
+
 class TestAssignGroups:
     def test_large_sector_keeps_name(self):
         # Build a df where one sector has >= 5 firms
@@ -360,8 +393,12 @@ class TestAssignGroups:
     def test_multiple_small_sectors_all_pooled(self):
         df = _sample_df()
         df["gics_sector"] = [
-            "Technology", "Technology", "Technology",
-            "Technology", "Rare A", "Rare B",
+            "Technology",
+            "Technology",
+            "Technology",
+            "Technology",
+            "Rare A",
+            "Rare B",
         ]
         groups = _assign_groups(df)
         assert groups.iloc[4] == "__pooled__"
@@ -371,6 +408,7 @@ class TestAssignGroups:
 # ---------------------------------------------------------------------------
 # _winsorise
 # ---------------------------------------------------------------------------
+
 
 class TestWinsorise:
     def test_outlier_clipped_to_95th_percentile(self):
@@ -398,6 +436,7 @@ class TestWinsorise:
 # ---------------------------------------------------------------------------
 # _to_zscore
 # ---------------------------------------------------------------------------
+
 
 class TestToZscore:
     def test_output_length_matches_input(self):
@@ -435,6 +474,7 @@ class TestToZscore:
 # compute_composite — fallback when one dimension missing
 # ---------------------------------------------------------------------------
 
+
 class TestCompositeFallback:
     def test_fallback_to_value_when_quality_all_nan(self):
         df = compute_raw_metrics(_sample_df())
@@ -468,9 +508,9 @@ class TestCompositeFallback:
 # run_value_factor backward-compat alias
 # ---------------------------------------------------------------------------
 
+
 class TestBackwardCompatAlias:
     def test_run_value_factor_is_alias_for_run_factor_pipeline(self):
         df1 = run_factor_pipeline(_sample_df())
         df2 = run_value_factor(_sample_df())
-        pd.testing.assert_frame_equal(df1.reset_index(drop=True),
-                                      df2.reset_index(drop=True))
+        pd.testing.assert_frame_equal(df1.reset_index(drop=True), df2.reset_index(drop=True))

@@ -15,9 +15,7 @@ class PostgresWriter:
         host, port, user, password, database: Connection parameters.
     """
 
-    def __init__(
-        self, host: str, port: int, user: str, password: str, database: str
-    ) -> None:
+    def __init__(self, host: str, port: int, user: str, password: str, database: str) -> None:
         url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
         self._engine = create_engine(url)
 
@@ -31,7 +29,8 @@ class PostgresWriter:
         if not records:
             return
 
-        sql = text("""
+        sql = text(
+            """
             INSERT INTO systematic_equity.price_history
                 (symbol, price_date, closing_price, shares_outstanding)
             VALUES
@@ -42,7 +41,8 @@ class PostgresWriter:
                     EXCLUDED.shares_outstanding,
                     price_history.shares_outstanding
                 )
-        """)
+        """
+        )
 
         with self._engine.begin() as conn:
             conn.execute(sql, records)
@@ -59,7 +59,8 @@ class PostgresWriter:
         if not records:
             return
 
-        sql = text("""
+        sql = text(
+            """
             INSERT INTO systematic_equity.financials
                 (symbol, period_date, total_assets, total_liabilities,
                  net_income_ttm, ebitda_ttm, total_debt, cash_and_equivalents,
@@ -84,7 +85,8 @@ class PostgresWriter:
                 current_assets        = EXCLUDED.current_assets,
                 current_liabilities   = EXCLUDED.current_liabilities,
                 annual_dividend_rate  = EXCLUDED.annual_dividend_rate
-        """)
+        """
+        )
 
         enriched = [{"symbol": symbol, **rec} for rec in records]
         with self._engine.begin() as conn:

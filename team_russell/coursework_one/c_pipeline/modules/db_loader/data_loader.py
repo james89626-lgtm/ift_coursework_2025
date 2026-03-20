@@ -53,7 +53,8 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
         DataFrame with one row per eligible company containing all fields
         needed for value and quality factor computation.
     """
-    sql = text("""
+    sql = text(
+        """
         WITH eligible_companies AS (
             -- Keep only companies with sufficient years of financial history
             SELECT symbol
@@ -123,7 +124,8 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
         JOIN latest_price p USING (symbol)
         JOIN eligible_companies e USING (symbol)
         LEFT JOIN systematic_equity.company_static cs USING (symbol)
-    """)
+    """
+    )
 
     # Compute the lag cutoff in Python to avoid SQLAlchemy/psycopg2 conflicts
     # with the PostgreSQL :: cast syntax inside parameterised queries.
@@ -137,12 +139,13 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
     engine = _engine(pg_config)
     with engine.connect() as conn:
         df = pd.read_sql(
-            sql, conn,
+            sql,
+            conn,
             params={
                 "qdate": quarter_end_date,
                 "min_years": _MIN_YEARS,
                 "lag_cutoff": lag_cutoff,
-            }
+            },
         )
 
     # Fill NULL gics_sector with a placeholder so sector logic handles it cleanly

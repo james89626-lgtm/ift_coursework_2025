@@ -8,7 +8,8 @@ from sqlalchemy import create_engine, text
 
 logger = logging.getLogger(__name__)
 
-_UPSERT_SQL = text("""
+_UPSERT_SQL = text(
+    """
     INSERT INTO systematic_equity.factor_values
         (symbol, period_date, run_id, market_cap, book_value,
          bp, ey, cfy, dy, gpa, wca, ltde, roa,
@@ -46,17 +47,36 @@ _UPSERT_SQL = text("""
         composite_score      = EXCLUDED.composite_score,
         composite_percentile = EXCLUDED.composite_percentile,
         quintile             = EXCLUDED.quintile
-""")
+"""
+)
 
 _OUTPUT_COLS = [
-    "symbol", "period_date", "run_id",
-    "market_cap", "book_value",
-    "bp", "ey", "cfy", "dy",
-    "gpa", "wca", "ltde", "roa",
-    "z_bp", "z_ey", "z_cfy", "z_dy",
-    "z_gpa", "z_wca", "z_ltde", "z_roa",
-    "value_score", "quality_score", "composite_score",
-    "composite_percentile", "quintile",
+    "symbol",
+    "period_date",
+    "run_id",
+    "market_cap",
+    "book_value",
+    "bp",
+    "ey",
+    "cfy",
+    "dy",
+    "gpa",
+    "wca",
+    "ltde",
+    "roa",
+    "z_bp",
+    "z_ey",
+    "z_cfy",
+    "z_dy",
+    "z_gpa",
+    "z_wca",
+    "z_ltde",
+    "z_roa",
+    "value_score",
+    "quality_score",
+    "composite_score",
+    "composite_percentile",
+    "quintile",
 ]
 
 
@@ -96,8 +116,7 @@ class FactorWriter:
             return val
 
         records = [
-            {k: _clean(v) for k, v in row.items()}
-            for row in df[_OUTPUT_COLS].to_dict("records")
+            {k: _clean(v) for k, v in row.items()} for row in df[_OUTPUT_COLS].to_dict("records")
         ]
 
         with self._engine.begin() as conn:

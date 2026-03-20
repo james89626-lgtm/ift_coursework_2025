@@ -18,7 +18,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
-
 from modules.db_loader.data_loader import load_factor_inputs
 from modules.db_writer.factor_writer import FactorWriter
 from modules.factor.factor_model import run_factor_pipeline
@@ -59,8 +58,7 @@ def main() -> None:
 
     if df.empty:
         logger.warning(
-            f"No data found for {args.run_date}. "
-            "Ensure Pipeline A and B have run for this date."
+            f"No data found for {args.run_date}. " "Ensure Pipeline A and B have run for this date."
         )
         return
 

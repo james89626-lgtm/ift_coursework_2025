@@ -58,9 +58,7 @@ class RawDataConsumer:
                 if msg.error():
                     code = msg.error().code()
                     if code == KafkaError._PARTITION_EOF:
-                        logger.debug(
-                            f"End of partition {msg.partition()} for topic {msg.topic()}"
-                        )
+                        logger.debug(f"End of partition {msg.partition()} for topic {msg.topic()}")
                         continue
                     if code == KafkaError.UNKNOWN_TOPIC_OR_PART:
                         logger.info("Topics not yet created — waiting for Pipeline A to publish...")
