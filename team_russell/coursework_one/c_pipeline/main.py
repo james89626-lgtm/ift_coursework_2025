@@ -1,9 +1,11 @@
-"""Pipeline C — Value + Quality Composite Factor Computation.
+"""Pipeline C — Value + Quality + Low Volatility Composite Factor Computation.
 
 Reads processed price and financial data from PostgreSQL, computes
 sector-neutral composite factor scores (B/P, E/Y, CF/Y, DY, GPA, WCA,
-LTDE, ROA) using Amundi Section 2.3 z-score methodology, and writes
-results with quintile rankings back to systematic_equity.factor_values.
+LTDE, ROA, Low Volatility) using Amundi Section 2.3 z-score methodology,
+and writes results with quintile rankings back to systematic_equity.factor_values.
+
+Composite weights: 40% Value + 40% Quality + 20% Low Volatility.
 
 Run yearly after Pipeline B has populated price_history and financials.
 
@@ -19,7 +21,7 @@ from pathlib import Path
 
 import yaml
 
-from modules.db_loader.data_loader import load_factor_inputs
+from modules.db_loader.data_loader import load_factor_inputs, load_price_history_for_vol
 from modules.db_writer.factor_writer import FactorWriter
 from modules.factor.factor_model import run_factor_pipeline
 
@@ -64,7 +66,8 @@ def main() -> None:
         )
         return
 
-    df = run_factor_pipeline(df)
+    prices_df = load_price_history_for_vol(cfg["postgres"], args.run_date)
+    df = run_factor_pipeline(df, prices_df=prices_df)
 
     writer = FactorWriter(cfg["postgres"], args.run_date, run_id=run_id)
     writer.write(df)

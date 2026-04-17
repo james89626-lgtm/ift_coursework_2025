@@ -7,9 +7,11 @@ import pytest
 from modules.factor.factor_model import (
     apply_eligibility_filter,
     compute_raw_metrics,
+    compute_low_vol_metric,
     score_all_metrics,
     compute_value_score,
     compute_quality_score,
+    compute_low_vol_score,
     compute_composite,
     run_factor_pipeline,
     run_value_factor,
@@ -474,3 +476,201 @@ class TestBackwardCompatAlias:
         df2 = run_value_factor(_sample_df())
         pd.testing.assert_frame_equal(df1.reset_index(drop=True),
                                       df2.reset_index(drop=True))
+
+
+# ---------------------------------------------------------------------------
+# Helper: build a minimal price history DataFrame for volatility tests
+# ---------------------------------------------------------------------------
+
+def _price_history_df(symbols, n_days=30, base_price=100.0, daily_return=0.001):
+    """Build a synthetic daily price history with constant drift."""
+    rows = []
+    for sym in symbols:
+        price = base_price
+        for day in range(n_days):
+            rows.append({
+                "symbol": sym,
+                "price_date": pd.Timestamp("2023-01-01") + pd.Timedelta(days=day),
+                "closing_price": price,
+            })
+            price *= (1 + daily_return)
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# compute_low_vol_metric
+# ---------------------------------------------------------------------------
+
+class TestComputeLowVolMetric:
+    def test_low_vol_column_added(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist())
+        result = compute_low_vol_metric(df, prices)
+        assert "low_vol" in result.columns
+
+    def test_low_vol_is_negative_for_positive_volatility(self):
+        """Annualised vol > 0, so negated low_vol should be < 0."""
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30, daily_return=0.01)
+        result = compute_low_vol_metric(df, prices)
+        # All symbols have price history — all values should be negative floats
+        assert (result["low_vol"].dropna() < 0).all()
+
+    def test_low_vol_nan_when_insufficient_history(self):
+        df = _sample_df()
+        # Only 5 rows — below _MIN_VOL_DAYS threshold of 20
+        prices = _price_history_df(["SYM0"], n_days=5)
+        result = compute_low_vol_metric(df, prices)
+        assert np.isnan(result.loc[result["symbol"] == "SYM0", "low_vol"].iloc[0])
+
+    def test_low_vol_nan_for_missing_symbol(self):
+        df = _sample_df()
+        # No price data at all
+        result = compute_low_vol_metric(df, pd.DataFrame(
+            columns=["symbol", "price_date", "closing_price"]
+        ))
+        assert result["low_vol"].isna().all()
+
+    def test_lower_vol_stock_gets_higher_low_vol_value(self):
+        """Stock with smaller daily swings should have a higher (less negative) low_vol."""
+        df = _sample_df().iloc[:2].reset_index(drop=True)
+        # SYM0: low volatility (0.1% daily)
+        prices_low = _price_history_df(["SYM0"], n_days=60, daily_return=0.001)
+        # SYM1: high volatility (3% daily)
+        prices_high = _price_history_df(["SYM1"], n_days=60, daily_return=0.03)
+        prices = pd.concat([prices_low, prices_high], ignore_index=True)
+        result = compute_low_vol_metric(df, prices)
+        lv0 = result.loc[result["symbol"] == "SYM0", "low_vol"].iloc[0]
+        lv1 = result.loc[result["symbol"] == "SYM1", "low_vol"].iloc[0]
+        assert lv0 > lv1  # low-vol stock should have a higher (less negative) value
+
+    def test_london_stock_prices_not_affect_vol_direction(self):
+        """GBX→GBP conversion should not flip the sign of low_vol."""
+        df = _sample_df().iloc[:1].reset_index(drop=True)
+        df.loc[0, "symbol"] = "SYM0.L"
+        prices = _price_history_df(["SYM0.L"], n_days=30, base_price=10000.0, daily_return=0.01)
+        result = compute_low_vol_metric(df, prices)
+        assert result.loc[0, "low_vol"] < 0  # still negative (negated vol)
+
+    def test_input_df_not_mutated(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist())
+        df_before = df.copy()
+        compute_low_vol_metric(df, prices)
+        pd.testing.assert_frame_equal(df, df_before)
+
+
+# ---------------------------------------------------------------------------
+# compute_low_vol_score
+# ---------------------------------------------------------------------------
+
+class TestComputeLowVolScore:
+    def test_low_vol_score_column_added(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        df = compute_raw_metrics(df)
+        df = compute_low_vol_metric(df, prices)
+        df = score_all_metrics(df)
+        result = compute_low_vol_score(df)
+        assert "low_vol_score" in result.columns
+
+    def test_low_vol_score_values_are_finite(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        df = compute_raw_metrics(df)
+        df = compute_low_vol_metric(df, prices)
+        df = score_all_metrics(df)
+        result = compute_low_vol_score(df)
+        valid = result["low_vol_score"].dropna()
+        assert np.isfinite(valid.values).all()
+
+    def test_low_vol_score_mean_near_zero(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        df = compute_raw_metrics(df)
+        df = compute_low_vol_metric(df, prices)
+        df = score_all_metrics(df)
+        result = compute_low_vol_score(df)
+        assert result["low_vol_score"].dropna().mean() == pytest.approx(0.0, abs=0.5)
+
+
+# ---------------------------------------------------------------------------
+# composite weights: 40/40/20 with Low Volatility
+# ---------------------------------------------------------------------------
+
+class TestCompositeWithLowVol:
+    def _scored_df(self):
+        """Return df with value_score, quality_score, and low_vol_score populated."""
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        df = compute_raw_metrics(df)
+        df = compute_low_vol_metric(df, prices)
+        df = score_all_metrics(df)
+        df = compute_value_score(df)
+        df = compute_quality_score(df)
+        df = compute_low_vol_score(df)
+        return df
+
+    def test_composite_score_present_with_low_vol(self):
+        result = compute_composite(self._scored_df())
+        assert "composite_score" in result.columns
+        assert result["composite_score"].notna().any()
+
+    def test_composite_percentile_in_zero_one_with_low_vol(self):
+        result = compute_composite(self._scored_df())
+        pct = result["composite_percentile"].dropna()
+        assert (pct >= 0).all() and (pct <= 1).all()
+
+    def test_fallback_to_value_quality_when_low_vol_score_missing(self):
+        """Without low_vol_score column, composite should still be computed."""
+        df = _sample_df()
+        df = compute_raw_metrics(df)
+        df = score_all_metrics(df)
+        df = compute_value_score(df)
+        df = compute_quality_score(df)
+        # no low_vol_score column
+        result = compute_composite(df)
+        assert result["composite_score"].notna().any()
+
+    def test_low_vol_nan_reduces_weight_to_value_quality(self):
+        """If a firm has no low_vol_score, its composite still uses value+quality only."""
+        df = self._scored_df()
+        df.loc[0, "low_vol_score"] = np.nan  # wipe one firm's LV score
+        result = compute_composite(df)
+        # Firm 0 should still get a composite score from V+Q
+        assert pd.notna(result.loc[0, "composite_score"])
+
+
+# ---------------------------------------------------------------------------
+# run_factor_pipeline with prices_df
+# ---------------------------------------------------------------------------
+
+class TestRunFactorPipelineWithLowVol:
+    def test_low_vol_score_in_output_when_prices_supplied(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        result = run_factor_pipeline(df, prices_df=prices)
+        assert "low_vol_score" in result.columns
+
+    def test_z_low_vol_in_output_when_prices_supplied(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        result = run_factor_pipeline(df, prices_df=prices)
+        assert "z_low_vol" in result.columns
+
+    def test_no_low_vol_columns_when_no_prices_supplied(self):
+        result = run_factor_pipeline(_sample_df())
+        assert "low_vol_score" not in result.columns
+        assert "z_low_vol" not in result.columns
+
+    def test_composite_score_not_all_nan_with_low_vol(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        result = run_factor_pipeline(df, prices_df=prices)
+        assert result["composite_score"].notna().any()
+
+    def test_group_column_removed_with_low_vol(self):
+        df = _sample_df()
+        prices = _price_history_df(df["symbol"].tolist(), n_days=30)
+        result = run_factor_pipeline(df, prices_df=prices)
+        assert "__group__" not in result.columns

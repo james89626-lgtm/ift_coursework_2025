@@ -102,6 +102,12 @@ ALTER TABLE systematic_equity.factor_values
 -- value_score / quality_score / composite_score already exist;
 -- they now hold z-scores (unbounded) instead of 0-1 percentiles.
 
+-- [0.5.0] factor_values: add Low Volatility metric and score columns
+ALTER TABLE systematic_equity.factor_values
+    ADD COLUMN IF NOT EXISTS low_vol       NUMERIC(20,6),
+    ADD COLUMN IF NOT EXISTS z_low_vol     NUMERIC(10,6),
+    ADD COLUMN IF NOT EXISTS low_vol_score NUMERIC(10,6);
+
 -- Indexes for fast querying by rebalance date, score, and quintile
 CREATE INDEX IF NOT EXISTS idx_fv_rebalance       ON systematic_equity.factor_values (period_date);
 CREATE INDEX IF NOT EXISTS idx_fv_rebalance_score ON systematic_equity.factor_values (period_date, composite_score DESC);

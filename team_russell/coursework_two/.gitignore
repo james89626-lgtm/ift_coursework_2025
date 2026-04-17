@@ -1,0 +1,9 @@
+# Generated outputs — do not commit large binaries or data files
+results/charts/*.png
+results/*.csv
+static/factor_values*.csv
+
+# macOS
+.DS_Store
+__pycache__/
+*.pyc
