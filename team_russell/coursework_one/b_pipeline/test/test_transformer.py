@@ -1,8 +1,7 @@
 """Unit tests for Pipeline B transformer module."""
 
 import pytest
-
-from modules.transformer.transformer import transform_prices, transform_financials, _safe_float
+from modules.transformer.transformer import _safe_float, transform_financials, transform_prices
 
 
 class TestSafeFloat:

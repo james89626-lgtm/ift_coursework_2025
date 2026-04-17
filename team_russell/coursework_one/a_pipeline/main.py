@@ -19,7 +19,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
-
 from modules.db_loader.company_loader import load_companies
 from modules.fetcher.alpha_vantage_fetcher import fetch_balance_sheet, fetch_income_statement
 from modules.fetcher.yfinance_fetcher import fetch_prices
