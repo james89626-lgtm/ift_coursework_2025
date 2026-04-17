@@ -162,31 +162,100 @@ def sector_neutral_zscore(values, sectors):
     return result
 
 
+# ── Price cache ───────────────────────────────────────────────────────────────
+# All prices are downloaded ONCE for the full 2014–2026 range and cached to
+# disk as a Parquet file. Subsequent runs load from cache instantly, avoiding
+# Yahoo Finance rate limits entirely.
+
+CACHE_PATH = BASE / "results" / "_price_cache.parquet"
+PRICE_CACHE: pd.DataFrame | None = None   # in-memory after first load
+
+
+def _download_batch(symbols: list, start: str, end: str,
+                    retries: int = 3) -> pd.DataFrame:
+    """Download one batch with exponential backoff retry."""
+    for attempt in range(retries):
+        try:
+            raw = yf.download(symbols, start=start, end=end,
+                              auto_adjust=True, progress=False, threads=True)
+            if raw.empty:
+                return pd.DataFrame()
+            close = (raw["Close"] if isinstance(raw.columns, pd.MultiIndex)
+                     else raw[["Close"]])
+            if not isinstance(raw.columns, pd.MultiIndex):
+                close.columns = symbols
+            if hasattr(close.index, "tz") and close.index.tz is not None:
+                close.index = close.index.tz_localize(None)
+            return close
+        except Exception as e:
+            wait = 2 ** attempt * 5   # 5s, 10s, 20s
+            print(f"    Batch attempt {attempt+1} failed: {e}. Retrying in {wait}s...")
+            time.sleep(wait)
+    print(f"    Batch failed after {retries} attempts — skipping.")
+    return pd.DataFrame()
+
+
+def build_price_cache(symbols: list):
+    """Download all prices for all symbols once and save to disk."""
+    global PRICE_CACHE
+    # Full window: 13 months before earliest date through end of 2026
+    start = "2014-10-01"
+    end   = "2026-01-15"
+
+    print(f"\n  Building price cache: {len(symbols)} symbols, {start} → {end}")
+    print(f"  Cache will be saved to: {CACHE_PATH.name}")
+    print(f"  (This runs once — subsequent runs load from cache instantly)\n")
+
+    frames = []
+    n_batches = (len(symbols) + BATCH_SIZE - 1) // BATCH_SIZE
+    for i in range(0, len(symbols), BATCH_SIZE):
+        batch = symbols[i: i + BATCH_SIZE]
+        batch_num = i // BATCH_SIZE + 1
+        print(f"    Batch {batch_num}/{n_batches} ({len(batch)} symbols)...", end=" ")
+        df = _download_batch(batch, start, end)
+        if not df.empty:
+            frames.append(df)
+            print(f"OK ({len(df)} rows)")
+        else:
+            print("empty")
+        if i + BATCH_SIZE < len(symbols):
+            time.sleep(BATCH_SLEEP)
+
+    if not frames:
+        raise RuntimeError("Price cache build failed — no data downloaded.")
+
+    cache = pd.concat(frames, axis=1)
+    cache = cache.loc[:, ~cache.columns.duplicated()]
+    cache.index = pd.to_datetime(cache.index)
+    cache.to_parquet(CACHE_PATH)
+    PRICE_CACHE = cache
+    print(f"\n  Cache saved: {len(cache.columns)} symbols × {len(cache)} days")
+    return cache
+
+
+def load_price_cache() -> pd.DataFrame:
+    """Load cache from disk if available, otherwise return None."""
+    global PRICE_CACHE
+    if PRICE_CACHE is not None:
+        return PRICE_CACHE
+    if CACHE_PATH.exists():
+        print(f"  Loading price cache from disk ({CACHE_PATH.name})...")
+        PRICE_CACHE = pd.read_parquet(CACHE_PATH)
+        print(f"  Cache loaded: {len(PRICE_CACHE.columns)} symbols × {len(PRICE_CACHE)} days")
+        return PRICE_CACHE
+    return None
+
+
+def get_prices_for_symbol(symbol: str) -> pd.Series | None:
+    """Slice a single symbol's price series from the in-memory cache."""
+    cache = PRICE_CACHE
+    if cache is None or symbol not in cache.columns:
+        return None
+    s = cache[symbol].dropna()
+    return s if len(s) >= MIN_DAYS else None
+
+
 # ── Price helpers ─────────────────────────────────────────────────────────────
-def fetch_prices(symbols, start, end):
-    result = {}
-    try:
-        raw = yf.download(symbols, start=start, end=end,
-                          auto_adjust=True, progress=False, threads=True)
-        if raw.empty:
-            return result
-        close = (raw["Close"] if isinstance(raw.columns, pd.MultiIndex)
-                 else raw[["Close"]])
-        if not isinstance(raw.columns, pd.MultiIndex):
-            close.columns = symbols
-        if hasattr(close.index, "tz") and close.index.tz is not None:
-            close.index = close.index.tz_localize(None)
-        for sym in symbols:
-            sc = sym.strip()
-            if sc in close.columns:
-                s = close[sc].dropna()
-                if len(s) >= MIN_DAYS:
-                    result[sc] = s
-    except Exception as e:
-        print(f"    Warning: {e}")
-    return result
-
-
 def price_on_or_before(series, target):
     t = pd.Timestamp(target)
     before = series[series.index <= t]
@@ -199,20 +268,14 @@ def price_on_or_after(series, target):
     return float(after.iloc[0]) if not after.empty else None
 
 
-# ── Fetch all prices for a rebalance date ────────────────────────────────────
 def fetch_prices_for_date(symbols, rebalance_date):
-    """Download 14 months of prices needed for both low_vol and momentum."""
-    r_dt     = date.fromisoformat(rebalance_date)
-    start_dt = (r_dt - timedelta(days=400)).isoformat()   # ~13 months back
-    end_dt   = (r_dt + timedelta(days=5)).isoformat()
-
+    """Return price dict sliced from in-memory cache (no API call)."""
+    r_dt = date.fromisoformat(rebalance_date)
     all_prices = {}
-    for i in range(0, len(symbols), BATCH_SIZE):
-        batch = symbols[i: i + BATCH_SIZE]
-        bp    = fetch_prices(batch, start_dt, end_dt)
-        all_prices.update(bp)
-        if i + BATCH_SIZE < len(symbols):
-            time.sleep(BATCH_SLEEP)
+    for sym in symbols:
+        s = get_prices_for_symbol(sym.strip())
+        if s is not None:
+            all_prices[sym.strip()] = s
     return all_prices, r_dt
 
 
@@ -507,7 +570,8 @@ def compute_period_returns(eng, start_date, end_date):
     with eng.connect() as conn:
         df = pd.read_sql(text("""
             SELECT TRIM(fv.symbol) AS symbol,
-                   fv.quintile, fv.composite_score
+                   fv.quintile, fv.composite_score,
+                   fv.value_score, fv.quality_score
             FROM systematic_equity.factor_values fv
             WHERE fv.period_date = :d
               AND fv.quintile IS NOT NULL
@@ -518,18 +582,11 @@ def compute_period_returns(eng, start_date, end_date):
         return pd.DataFrame()
 
     symbols = df["symbol"].tolist()
-    s_dt = date.fromisoformat(start_date)
-    e_dt = date.fromisoformat(end_date)
-    fetch_start = (s_dt - timedelta(days=5)).isoformat()
-    fetch_end   = (e_dt + timedelta(days=5)).isoformat()
 
-    all_prices = {}
-    for i in range(0, len(symbols), BATCH_SIZE):
-        batch = symbols[i: i + BATCH_SIZE]
-        bp    = fetch_prices(batch, fetch_start, fetch_end)
-        all_prices.update(bp)
-        if i + BATCH_SIZE < len(symbols):
-            time.sleep(BATCH_SLEEP)
+    # Slice from in-memory price cache — no API call needed
+    all_prices = {sym.strip(): get_prices_for_symbol(sym.strip())
+                  for sym in symbols
+                  if get_prices_for_symbol(sym.strip()) is not None}
 
     rows = []
     for _, row in df.iterrows():
@@ -545,13 +602,15 @@ def compute_period_returns(eng, start_date, end_date):
         gross_ret = (p_end / p_start) - 1.0
         net_ret   = gross_ret - TC_RT
         rows.append({
-            "symbol":        sym,
-            "start_date":    start_date,
-            "end_date":      end_date,
-            "quintile":      int(row["quintile"]),
+            "symbol":          sym,
+            "start_date":      start_date,
+            "end_date":        end_date,
+            "quintile":        int(row["quintile"]),
             "composite_score": _clean(row["composite_score"]),
-            "gross_return":  gross_ret,
-            "net_return":    net_ret,
+            "value_score":     _clean(row.get("value_score")),
+            "quality_score":   _clean(row.get("quality_score")),
+            "gross_return":    gross_ret,
+            "net_return":      net_ret,
         })
 
     result = pd.DataFrame(rows)
@@ -723,6 +782,25 @@ def make_ic_chart(all_returns):
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     eng = _engine()
+
+    # ── Price cache (download once, reuse everywhere) ─────────────────────────
+    print("\n" + "="*55)
+    print("PRICE CACHE")
+    print("="*55)
+    cache = load_price_cache()
+    if cache is None:
+        # Collect all symbols from DB
+        with eng.connect() as conn:
+            sym_df = pd.read_sql(text("""
+                SELECT DISTINCT TRIM(symbol) AS symbol
+                FROM systematic_equity.factor_values
+                WHERE period_date >= '2015-12-31'
+                  AND composite_score IS NOT NULL
+            """), conn)
+        all_symbols = sym_df["symbol"].tolist()
+        build_price_cache(all_symbols)
+    else:
+        print("  Cache already exists — skipping download.")
 
     # ── Phase 1: Score Dec 31 dates 2015–2020 ────────────────────────────────
     print("\n" + "="*55)

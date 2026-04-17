@@ -140,10 +140,10 @@ def get_ic_series() -> list[dict]:
         WITH scored AS (
             SELECT
                 start_date, end_date,
-                composite_score_y AS score,
+                composite_score AS score,
                 gross_return - {TC_RT} AS net_return
             FROM read_csv_auto('{RETURNS_10Y}')
-            WHERE composite_score_y IS NOT NULL
+            WHERE composite_score IS NOT NULL
               AND gross_return IS NOT NULL
               AND quintile IS NOT NULL
         ),
@@ -216,7 +216,7 @@ def get_stocks_by_date_quintile(date: str, quintile: int | None = None,
             start_date,
             end_date,
             CAST(quintile AS INTEGER)           AS quintile,
-            ROUND(composite_score_y, 4)         AS composite_score,
+            ROUND(composite_score, 4)         AS composite_score,
             ROUND(value_score, 4)               AS value_score,
             ROUND(quality_score, 4)             AS quality_score,
             ROUND(gross_return * 100, 2)        AS gross_return_pct,

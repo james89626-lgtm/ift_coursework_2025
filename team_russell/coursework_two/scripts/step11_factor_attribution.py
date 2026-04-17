@@ -57,13 +57,13 @@ def load_data() -> pd.DataFrame:
     df["end_date"]   = pd.to_datetime(df["end_date"])
 
     # Keep only periods with complete individual factor scores
-    has_scores = df["value_score"].notna() & df["quality_score"].notna() & df["composite_score_y"].notna()
+    has_scores = df["value_score"].notna() & df["quality_score"].notna() & df["composite_score"].notna()
     df = df[has_scores].copy()
 
     # Derive momentum score from composite
     # composite = 0.4*value + 0.4*quality + 0.2*momentum  →  momentum = (composite - 0.4V - 0.4Q) / 0.2
     df["momentum_score"] = (
-        df["composite_score_y"] - 0.4 * df["value_score"] - 0.4 * df["quality_score"]
+        df["composite_score"] - 0.4 * df["value_score"] - 0.4 * df["quality_score"]
     ) / 0.2
     # Winsorise derived momentum to ±3 sigma (extreme derivations are artefacts of normalization)
     df["momentum_score"] = df["momentum_score"].clip(-3, 3)
