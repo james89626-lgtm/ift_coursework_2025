@@ -57,11 +57,10 @@ STATIC  = BASE / "static"
 #   2018 correction, 2020 COVID crash, 2022 bear market, 2023-25 bull market
 FISCAL_YEARS = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
 
-# Factor weights (same as 4-factor model)
-W_VALUE    = 0.35
-W_QUALITY  = 0.35
-W_LOW_VOL  = 0.15
-W_MOMENTUM = 0.15
+# Factor weights — 3-factor model: Value 40% + Quality 40% + Momentum 20%
+W_VALUE    = 0.40
+W_QUALITY  = 0.40
+W_MOMENTUM = 0.20
 
 WINSOR_LO = 0.05
 WINSOR_HI = 0.95

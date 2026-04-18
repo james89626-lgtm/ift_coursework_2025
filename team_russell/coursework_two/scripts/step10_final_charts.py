@@ -40,6 +40,7 @@ def load_returns() -> pd.DataFrame:
     df = pd.read_csv(RESULTS / "stock_returns_10year.csv")
     df["start_date"] = pd.to_datetime(df["start_date"])
     df["end_date"]   = pd.to_datetime(df["end_date"])
+    df["quintile"]   = pd.to_numeric(df["quintile"], errors="coerce")
     return df
 
 
@@ -107,7 +108,7 @@ def chart_10year_nav(df: pd.DataFrame):
     # ── Bottom: Q1-Q5 spread per quarter ──
     ax2 = axes[1]
     rows = []
-    for (s, e), grp in df.groupby(["start_date", "end_date"]):
+    for (_, e), grp in df.groupby(["start_date", "end_date"]):
         q1r = grp[grp["quintile"] == 1]["gross_return"].mean() - TC_RT
         q5r = grp[grp["quintile"] == 5]["gross_return"].mean() - TC_RT
         if not (pd.isna(q1r) or pd.isna(q5r)):

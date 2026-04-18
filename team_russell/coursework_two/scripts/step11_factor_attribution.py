@@ -150,7 +150,7 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ── Chart 1: Cumulative NAV ───────────────────────────────────────────────────
-def chart_nav(port_df: pd.DataFrame):
+def chart_nav(port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str):
     fig, ax = plt.subplots(figsize=(13, 6))
 
     for name, style in PORTFOLIOS.items():
@@ -176,7 +176,7 @@ def chart_nav(port_df: pd.DataFrame):
 
     ax.set_title(
         "Factor Attribution: Single-Factor vs 3F Composite (base=100)\n"
-        "Net of 0.4% TC  |  Dec 2022 – Sep 2025  |  12 quarters  |  Equal-weighted Q1",
+        f"Net of 0.4% TC  |  {start_yr} – {end_yr}  |  {n_periods} quarters  |  Equal-weighted Q1",
         fontsize=12, fontweight="bold"
     )
     ax.set_ylabel("NAV (base 100)")
@@ -240,12 +240,16 @@ def main():
     port_df.to_csv(out_csv, index=False)
     print(f"  Saved {out_csv.name} ({len(port_df)} rows)")
 
+    n_periods = len(port_df)
+    start_yr  = port_df["start_date"].iloc[0].strftime("%b %Y")
+    end_yr    = port_df["end_date"].iloc[-1].strftime("%b %Y")
+
     print("\nGenerating charts...")
-    chart_nav(port_df)
+    chart_nav(port_df, n_periods, start_yr, end_yr)
     chart_period_bars(port_df)
 
     print("\n" + "=" * 65)
-    print("FACTOR ATTRIBUTION RESULTS  (12 quarters, Dec 2022 – Sep 2025)")
+    print(f"FACTOR ATTRIBUTION RESULTS  ({n_periods} quarters, {start_yr} – {end_yr})")
     print("=" * 65)
     print(stats.to_string(index=False))
 

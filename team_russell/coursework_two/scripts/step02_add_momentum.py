@@ -9,8 +9,8 @@ Momentum definition (standard academic 12-1 month):
 
   High momentum (stock went up over past year) → high score → desirable.
 
-New composite weights (Carhart 4-factor model inspired):
-  35% Value + 35% Quality + 15% Low Volatility + 15% Momentum
+New composite weights (3-factor model):
+  40% Value + 40% Quality + 20% Momentum
 
 Process for each rebalance date:
   1. Download 14 months of daily prices (to cover 12m + 1m skip + buffer)
@@ -66,10 +66,9 @@ REBALANCE_DATES = [
 ]
 
 # New composite weights
-W_VALUE    = 0.35
-W_QUALITY  = 0.35
-W_LOW_VOL  = 0.15
-W_MOMENTUM = 0.15
+W_VALUE    = 0.40
+W_QUALITY  = 0.40
+W_MOMENTUM = 0.20
 
 BATCH_SIZE  = 50
 BATCH_SLEEP = 2
@@ -224,25 +223,22 @@ def compute_momentum_for_date(engine, rebalance_date):
     df["z_momentum"]    = sector_neutral_zscore(df["momentum"], df["gics_sector"])
     df["momentum_score"] = _to_zscore(df["z_momentum"])
 
-    # Recompute composite: 35% Value + 35% Quality + 15% Low Vol + 15% Momentum
+    # Recompute composite: 40% Value + 40% Quality + 20% Momentum (3-factor)
     mask_v  = df["value_score"].notna()
-    mask_q  = df["quality_score"].notna()
-    mask_lv = df["low_vol_score"].notna()
-    mask_m  = df["momentum_score"].notna()
+    mask_q = df["quality_score"].notna()
+    mask_m = df["momentum_score"].notna()
 
-    v  = df["value_score"].fillna(0.0)
-    q  = df["quality_score"].fillna(0.0)
-    lv = df["low_vol_score"].fillna(0.0)
-    m  = df["momentum_score"].fillna(0.0)
+    v = df["value_score"].fillna(0.0)
+    q = df["quality_score"].fillna(0.0)
+    m = df["momentum_score"].fillna(0.0)
 
-    num = (mask_v  * W_VALUE    * v  +
-           mask_q  * W_QUALITY  * q  +
-           mask_lv * W_LOW_VOL  * lv +
-           mask_m  * W_MOMENTUM * m)
-    den = (mask_v  * W_VALUE   +
-           mask_q  * W_QUALITY +
-           mask_lv * W_LOW_VOL +
-           mask_m  * W_MOMENTUM)
+    # 3-Factor composite: Value 40% + Quality 40% + Momentum 20%
+    num = (mask_v * W_VALUE    * v +
+           mask_q * W_QUALITY  * q +
+           mask_m * W_MOMENTUM * m)
+    den = (mask_v * W_VALUE +
+           mask_q * W_QUALITY +
+           mask_m * W_MOMENTUM)
 
     composite_raw = pd.Series(
         np.where(den > 0, num / den, np.nan),
@@ -377,8 +373,8 @@ def chart_4factor_cumulative(q4_quintile_df):
     ax.plot(bm_dates, bm_nav * 100, label="Benchmark", color="black",
             linewidth=1.5, linestyle="--")
 
-    ax.set_title("4-Factor Model: Cumulative NAV by Quintile (base=100)\n"
-                 "35% Value + 35% Quality + 15% Low Vol + 15% Momentum",
+    ax.set_title("3-Factor Model: Cumulative NAV by Quintile (base=100)\n"
+                 "40% Value + 40% Quality + 20% Momentum",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left")
@@ -560,7 +556,7 @@ def main():
     chart_3vs4_comparison(q3_df, q4_df)
     print_comparison(q3_df, q4_df)
 
-    print("\nAll done. 4-factor model complete.")
+    print("\nAll done. 3-factor model complete.")
 
 
 if __name__ == "__main__":

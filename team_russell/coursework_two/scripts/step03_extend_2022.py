@@ -22,8 +22,8 @@ What this script does:
 
   4. Append to existing results and regenerate comparison charts.
 
-New composite weights (same as 4-factor model):
-  35% Value + 35% Quality + 15% Low Volatility + 15% Momentum
+New composite weights (3-factor model):
+  40% Value + 40% Quality + 20% Momentum
 
 Usage:
     cd team_russell/coursework_one
@@ -56,10 +56,9 @@ RESULTS = BASE / "results"
 CHARTS  = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
-W_VALUE    = 0.35
-W_QUALITY  = 0.35
-W_LOW_VOL  = 0.15
-W_MOMENTUM = 0.15
+W_VALUE    = 0.40
+W_QUALITY  = 0.40
+W_MOMENTUM = 0.20
 
 BATCH_SIZE  = 50
 BATCH_SLEEP = 2
@@ -338,11 +337,10 @@ def process_rebalance_date(eng, rebalance_date: str, base_date: str = None):
     df["low_vol_score"]  = z_to_score(lv_z)
     df["momentum_score"] = z_to_score(mo_z)
 
-    # Recompute composite (4-factor)
+    # Recompute composite (3-factor: Value 40% + Quality 40% + Momentum 20%)
     df["composite_score"] = (
         W_VALUE    * df["value_score"].fillna(0.5) +
         W_QUALITY  * df["quality_score"].fillna(0.5) +
-        W_LOW_VOL  * df["low_vol_score"].fillna(0.5) +
         W_MOMENTUM * df["momentum_score"].fillna(0.5)
     )
 
@@ -391,7 +389,8 @@ def compute_new_period_returns(eng, start_date: str, end_date: str) -> pd.DataFr
 
     with eng.connect() as conn:
         df = pd.read_sql(text("""
-            SELECT TRIM(symbol) AS symbol, quintile
+            SELECT TRIM(symbol) AS symbol, quintile,
+                   value_score, quality_score, composite_score
             FROM systematic_equity.factor_values
             WHERE period_date = :d AND quintile IS NOT NULL
         """), conn, params={"d": start_date})
@@ -431,9 +430,15 @@ def compute_new_period_returns(eng, start_date: str, end_date: str) -> pd.DataFr
             p_e /= 100.0
         gross = (p_e - p_s) / p_s
         rows.append({
-            "start_date": start_date, "end_date": end_date,
-            "symbol": sym, "quintile": int(row["quintile"]),
-            "gross_return": gross, "net_return": gross - TC_RT,
+            "start_date":      start_date,
+            "end_date":        end_date,
+            "symbol":          sym,
+            "quintile":        int(row["quintile"]),
+            "gross_return":    gross,
+            "net_return":      gross - TC_RT,
+            "value_score":     row.get("value_score"),
+            "quality_score":   row.get("quality_score"),
+            "composite_score": row.get("composite_score"),
         })
 
     period_df = pd.DataFrame(rows)
@@ -633,11 +638,6 @@ def main():
     print(f"  Q1:  {r1*100:.2f}% p.a.  vol={v1*100:.2f}%  Sharpe={s1:.3f}")
     print(f"  Q5:  {r5*100:.2f}% p.a.  vol={v5*100:.2f}%  Sharpe={s5:.3f}")
     print(f"  Spread: {(r1-r5)*100:.2f}% p.a.")
-
-    # Step 5: Charts
-    print("\nGenerating extended charts...")
-    chart_extended_nav(combined)
-    chart_ic_extended(combined)
 
     print(f"\nAll done. Extended results in {RESULTS}")
 

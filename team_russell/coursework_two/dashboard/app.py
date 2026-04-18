@@ -65,6 +65,16 @@ def load_returns_10y():
     df["end_date"]   = pd.to_datetime(df["end_date"])
     return df
 
+@st.cache_data
+def load_benchmark():
+    path = RESULTS / "benchmark_comparison.csv"
+    if not path.exists():
+        return None
+    df = pd.read_csv(path)
+    df["start_date"] = pd.to_datetime(df["start_date"])
+    df["end_date"]   = pd.to_datetime(df["end_date"])
+    return df.sort_values("start_date").reset_index(drop=True)
+
 def make_nav(df, quintile):
     qd = (df[df["quintile"] == quintile]
           .groupby(["start_date","end_date"])["gross_return"]
@@ -134,6 +144,62 @@ if page == "🏠 Overview":
         f"Net of {TC_RT*100:.1f}% round-trip transaction cost. "
         "Shaded areas = stress market regimes. Base = 100 at Dec 2015."
     )
+
+    # Benchmark comparison
+    st.markdown("---")
+    st.subheader("Q1 vs Benchmarks")
+    bm_df = load_benchmark()
+    if bm_df is None:
+        st.info("Benchmark data not found. Run step09_benchmark.py to generate it.")
+    else:
+        bm_series = {
+            "Q1 (Factor Strategy)": ("q1_net",   "#2166ac", 3),
+            "S&P 500 (SPY)":        ("SPY_net",  "#e66101", 1.5),
+            "MSCI World (URTH)":    ("URTH_net", "#5e3c99", 1.5),
+            "MSCI ACWI":            ("ACWI_net", "#4dac26", 1.5),
+        }
+
+        fig_bm = go.Figure()
+        for label, (col, color, lw) in bm_series.items():
+            nav = np.insert((1 + bm_df[col]).cumprod().values, 0, 1.0) * 100
+            dates = [bm_df["start_date"].iloc[0]] + list(bm_df["end_date"])
+            fig_bm.add_trace(go.Scatter(
+                x=dates, y=nav, name=label,
+                line=dict(color=color, width=lw),
+                hovertemplate="%{y:.1f}<extra>" + label + "</extra>",
+            ))
+
+        fig_bm.add_hline(y=100, line_dash="dot", line_color="grey", line_width=1)
+        n_quarters = len(bm_df)
+        start_yr   = bm_df["start_date"].iloc[0].strftime("%b %Y")
+        end_yr     = bm_df["end_date"].iloc[-1].strftime("%b %Y")
+        fig_bm.update_layout(
+            height=380, yaxis_title="NAV (base 100)",
+            legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+            hovermode="x unified", margin=dict(t=40, b=20),
+        )
+        st.plotly_chart(fig_bm, use_container_width=True)
+        st.caption(
+            f"{n_quarters} quarters ({start_yr} – {end_yr}). "
+            "Q1 net of 0.4% round-trip transaction cost. Benchmarks net of 0.4% for comparability."
+        )
+
+        # Benchmark KPI row
+        def bm_stats(col):
+            r = bm_df[col]
+            ann = (1 + r).prod() ** (4 / len(r)) - 1
+            vol = r.std(ddof=1) * np.sqrt(4)
+            return ann * 100, vol * 100, ann / vol if vol else 0
+
+        b1, b2, b3, b4 = st.columns(4)
+        for widget, label, col in [
+            (b1, "Q1 Strategy",     "q1_net"),
+            (b2, "S&P 500",         "SPY_net"),
+            (b3, "MSCI World",      "URTH_net"),
+            (b4, "MSCI ACWI",       "ACWI_net"),
+        ]:
+            ann, vol, sharpe = bm_stats(col)
+            widget.metric(label, f"{ann:.1f}%", f"Sharpe {sharpe:.2f}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -299,7 +365,7 @@ elif page == "🔍 Stock Browser":
         QUINTILE_COLORS = {1:"#2166ac", 2:"#74add1", 3:"#a6a6a6", 4:"#f4a582", 5:"#d73027"}
 
         def colour_quintile(row):
-            c = QUINTILE_COLORS.get(row["quintile"], "#ffffff")
+            c = QUINTILE_COLORS.get(row["Q"], "#ffffff")
             return [f"background-color: {c}22"] * len(row)
 
         display_cols = {

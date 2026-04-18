@@ -44,7 +44,7 @@ def get_quintile_summary() -> list[dict]:
                 COUNT(*)                             AS n_periods,
                 AVG(net_return)                      AS avg_quarterly_net,
                 STDDEV(net_return)                   AS std_quarterly,
-                POW(1 + AVG(net_return), 4) - 1      AS ann_net_return,
+                POW(EXP(AVG(LN(1 + net_return))), 4) - 1  AS ann_net_return,
                 STDDEV(net_return) * SQRT(4)         AS ann_vol,
                 SUM(CASE WHEN net_return > 0 THEN 1 ELSE 0 END) * 1.0
                     / COUNT(*)                       AS hit_rate

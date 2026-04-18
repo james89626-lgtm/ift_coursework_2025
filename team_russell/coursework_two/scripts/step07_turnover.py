@@ -132,7 +132,7 @@ def compute_sector_weights(df: pd.DataFrame, sector_map: dict) -> pd.DataFrame:
 
 # ── Charts ────────────────────────────────────────────────────────────────────
 def chart_turnover(to_df: pd.DataFrame):
-    labels = [f"{r.from_date.strftime('%b\'%y')}" for r in to_df.itertuples()]
+    labels = [r.from_date.strftime("%b'%y") for r in to_df.itertuples()]
     avg    = to_df["turnover_rate"].mean()
 
     fig, ax = plt.subplots(figsize=(14, 5))

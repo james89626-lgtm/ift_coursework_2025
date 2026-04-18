@@ -78,7 +78,7 @@ def download_index_prices() -> dict:
     prices = {}
     for ticker in BENCHMARKS:
         hist = yf.Ticker(ticker).history(
-            start="2021-12-01", end="2026-01-05", auto_adjust=True
+            start="2015-10-01", end="2026-01-05", auto_adjust=True
         )
         if not hist.empty:
             series = hist["Close"]
@@ -106,7 +106,7 @@ def index_return(series: pd.Series, start_date: str, end_date: str) -> float:
 
 # ── Load Q1 returns ───────────────────────────────────────────────────────────
 def load_q1_returns() -> pd.DataFrame:
-    stock = pd.read_csv(RESULTS / "stock_returns_extended.csv")
+    stock = pd.read_csv(RESULTS / "stock_returns_10year.csv")
     stock["start_date"] = pd.to_datetime(stock["start_date"])
     stock["end_date"]   = pd.to_datetime(stock["end_date"])
 
@@ -192,13 +192,13 @@ def chart_nav_comparison(comp_df: pd.DataFrame):
     ax.axhline(100, color="grey", linewidth=0.5, linestyle="--")
 
     ax.set_title("Cumulative NAV: Q1 Strategy vs Market Benchmarks (base=100)\n"
-                 "Net of 0.4% round-trip transaction cost | Dec 2021 – Dec 2025",
+                 "Net of 0.4% round-trip transaction cost | Dec 2015 – Dec 2025",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left", fontsize=9)
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
     fig.tight_layout()
-    path = CHARTS / "21_q1_vs_benchmarks_nav.png"
+    path = CHARTS / "04_benchmark_comparison.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     print(f"  Saved {path.name}")
@@ -270,7 +270,7 @@ def main():
     ]
 
     print(f"\n{'='*72}")
-    print("PERFORMANCE COMPARISON: Q1 vs MARKET BENCHMARKS (Dec 2021 – Dec 2025)")
+    print("PERFORMANCE COMPARISON: Q1 vs MARKET BENCHMARKS (Dec 2015 – Dec 2025)")
     print(f"{'='*72}")
     print(f"\n{'Strategy':<22} {'Ann.Return':>12} {'Ann.Vol':>10} {'Sharpe':>8} "
           f"{'4yr Cum':>10}")
@@ -318,10 +318,9 @@ def main():
               f"{q1:>5.2f}%  {spy:>5.2f}%  {acwi:>5.2f}%  "
               f"{q1-spy:>+6.2f}%  {q1-acwi:>+6.2f}%{tag}")
 
-    # ── Charts ────────────────────────────────────────────────────────────────
-    print("\nGenerating charts...")
+    # ── Chart ─────────────────────────────────────────────────────────────────
+    print("\nGenerating chart...")
     chart_nav_comparison(comp_df)
-    chart_alpha_per_period(comp_df)
 
     print(f"\nSaved to {RESULTS}")
 
