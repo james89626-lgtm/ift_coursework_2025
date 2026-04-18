@@ -25,10 +25,16 @@ class TestPostgresWriterPrices:
         writer, mock_engine = _make_writer(mock_engine_cls)
         mock_conn = _bind_conn(mock_engine)
 
-        writer.upsert_prices([{
-            "symbol": "AAPL", "price_date": "2024-01-02",
-            "closing_price": 150.0, "shares_outstanding": 1_000_000,
-        }])
+        writer.upsert_prices(
+            [
+                {
+                    "symbol": "AAPL",
+                    "price_date": "2024-01-02",
+                    "closing_price": 150.0,
+                    "shares_outstanding": 1_000_000,
+                }
+            ]
+        )
 
         mock_conn.execute.assert_called_once()
 
@@ -44,10 +50,18 @@ class TestPostgresWriterPrices:
         mock_conn = _bind_conn(mock_engine)
 
         records = [
-            {"symbol": "AAPL", "price_date": "2024-01-02",
-             "closing_price": 150.0, "shares_outstanding": 1_000_000},
-            {"symbol": "MSFT", "price_date": "2024-01-02",
-             "closing_price": 300.0, "shares_outstanding": 2_000_000},
+            {
+                "symbol": "AAPL",
+                "price_date": "2024-01-02",
+                "closing_price": 150.0,
+                "shares_outstanding": 1_000_000,
+            },
+            {
+                "symbol": "MSFT",
+                "price_date": "2024-01-02",
+                "closing_price": 300.0,
+                "shares_outstanding": 2_000_000,
+            },
         ]
         writer.upsert_prices(records)
 
@@ -58,12 +72,19 @@ class TestPostgresWriterPrices:
 class TestPostgresWriterFinancials:
     def _financial_record(self):
         return {
-            "period_date": "2024-12-31", "total_assets": 500e6,
-            "total_liabilities": 200e6, "net_income_ttm": 10e6,
-            "ebitda_ttm": 20e6, "total_debt": 50e6,
-            "cash_and_equivalents": 10e6, "book_value": 300e6,
-            "revenue": 120e6, "gross_profit": 60e6, "free_cash_flow": 8e6,
-            "current_assets": 80e6, "current_liabilities": 40e6,
+            "period_date": "2024-12-31",
+            "total_assets": 500e6,
+            "total_liabilities": 200e6,
+            "net_income_ttm": 10e6,
+            "ebitda_ttm": 20e6,
+            "total_debt": 50e6,
+            "cash_and_equivalents": 10e6,
+            "book_value": 300e6,
+            "revenue": 120e6,
+            "gross_profit": 60e6,
+            "free_cash_flow": 8e6,
+            "current_assets": 80e6,
+            "current_liabilities": 40e6,
             "annual_dividend_rate": 0.96,
         }
 
