@@ -1,0 +1,16 @@
+# Generated outputs — do not commit large binaries or data files
+results/_price_cache.parquet
+results/stock_returns.csv
+results/stock_returns_extended.csv
+results/stock_returns_2015_2021.csv
+results/quintile_returns*.csv
+results/momentum_comparison.csv
+results/factor_decomposition.csv
+results/long_short_returns.csv
+results/summary_stats.csv
+static/factor_values*.csv
+
+# macOS
+.DS_Store
+__pycache__/
+*.pyc

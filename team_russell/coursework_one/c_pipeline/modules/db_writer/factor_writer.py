@@ -14,13 +14,15 @@ _UPSERT_SQL = text(
         (symbol, period_date, run_id, market_cap, book_value,
          bp, ey, cfy, dy, gpa, wca, ltde, roa,
          z_bp, z_ey, z_cfy, z_dy, z_gpa, z_wca, z_ltde, z_roa,
-         value_score, quality_score, composite_score,
+         low_vol, z_low_vol,
+         value_score, quality_score, low_vol_score, composite_score,
          composite_percentile, quintile)
     VALUES
         (:symbol, :period_date, :run_id, :market_cap, :book_value,
          :bp, :ey, :cfy, :dy, :gpa, :wca, :ltde, :roa,
          :z_bp, :z_ey, :z_cfy, :z_dy, :z_gpa, :z_wca, :z_ltde, :z_roa,
-         :value_score, :quality_score, :composite_score,
+         :low_vol, :z_low_vol,
+         :value_score, :quality_score, :low_vol_score, :composite_score,
          :composite_percentile, :quintile)
     ON CONFLICT (symbol, period_date) DO UPDATE SET
         run_id               = EXCLUDED.run_id,
@@ -42,8 +44,11 @@ _UPSERT_SQL = text(
         z_wca                = EXCLUDED.z_wca,
         z_ltde               = EXCLUDED.z_ltde,
         z_roa                = EXCLUDED.z_roa,
+        low_vol              = EXCLUDED.low_vol,
+        z_low_vol            = EXCLUDED.z_low_vol,
         value_score          = EXCLUDED.value_score,
         quality_score        = EXCLUDED.quality_score,
+        low_vol_score        = EXCLUDED.low_vol_score,
         composite_score      = EXCLUDED.composite_score,
         composite_percentile = EXCLUDED.composite_percentile,
         quintile             = EXCLUDED.quintile
@@ -72,8 +77,11 @@ _OUTPUT_COLS = [
     "z_wca",
     "z_ltde",
     "z_roa",
+    "low_vol",
+    "z_low_vol",
     "value_score",
     "quality_score",
+    "low_vol_score",
     "composite_score",
     "composite_percentile",
     "quintile",
@@ -107,6 +115,11 @@ class FactorWriter:
         df = df.copy()
         df["period_date"] = self._quarter_end_date
         df["run_id"] = self._run_id
+
+        # Ensure Low Volatility columns exist (NaN when not computed)
+        for col in ("low_vol", "z_low_vol", "low_vol_score"):
+            if col not in df.columns:
+                df[col] = None
 
         def _clean(val):
             if val is None:

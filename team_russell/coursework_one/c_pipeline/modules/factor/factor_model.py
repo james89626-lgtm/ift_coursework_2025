@@ -1,4 +1,4 @@
-"""Compute the composite Value + Quality factor score.
+"""Compute the composite Value + Quality + Low Volatility factor score.
 
 Factor methodology (Amundi + JPM approach):
 
@@ -11,6 +11,11 @@ Factor methodology (Amundi + JPM approach):
 
     Quality component - Amundi weights (Step 3-5):
         GPA 33%  WCA 17%  LTDE 33%  ROA 17%
+
+    Low Volatility component (Step 3-5):
+        low_vol = −(annualised_vol) where annualised_vol = σ(daily returns) × √252
+        Negated so that low actual volatility → high metric value → high z-score.
+        Single metric — dimension z-score equals its sector-neutral z-score re-ranked.
 
     Per-metric scoring - sector-neutral (Step 4):
         1. Winsorise at 5th/95th percentile within each GICS sector group
@@ -25,7 +30,8 @@ Factor methodology (Amundi + JPM approach):
         any missing metrics -> re-rank across full universe -> dimension z-score.
 
     Composite (Step 6):
-        50% Value_Z + 50% Quality_Z (renormalise if one dimension missing)
+        40% Value_Z + 40% Quality_Z + 20% LowVol_Z
+        (renormalise if one or more dimensions missing)
         -> re-rank across full universe -> composite z-score
         -> composite_percentile = rank / N
         -> quintile: Q1 = top 20% (best), Q5 = bottom 20% (worst)
@@ -46,6 +52,13 @@ _WINSOR_HIGH = 0.95
 
 _VALUE_WEIGHTS = {"bp": 0.15, "ey": 0.35, "cfy": 0.35, "dy": 0.15}
 _QUALITY_WEIGHTS = {"gpa": 0.33, "wca": 0.17, "ltde": 0.33, "roa": 0.17}
+_LOW_VOL_WEIGHTS = {"low_vol": 1.0}
+
+# Composite dimension weights: 40% Value + 40% Quality + 20% Low Volatility
+_COMPOSITE_WEIGHTS = {"value_score": 0.40, "quality_score": 0.40, "low_vol_score": 0.20}
+
+# Minimum trading days required to compute a reliable volatility estimate
+_MIN_VOL_DAYS = 20
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +172,61 @@ def compute_raw_metrics(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Step 3b - Low Volatility metric from price history
+# ---------------------------------------------------------------------------
+
+
+def compute_low_vol_metric(df: pd.DataFrame, prices_df: pd.DataFrame) -> pd.DataFrame:
+    """Compute annualised volatility from daily returns and negate it.
+
+    low_vol = −(σ(daily returns) × √252)
+
+    Negating ensures that a firm with low realised volatility gets a high
+    (positive) metric value and therefore a high z-score (low vol = desirable).
+
+    London-listed stocks (.L suffix) are quoted in pence; prices are divided
+    by 100 before computing returns so the scale matches GBP financials.
+    This does not affect return calculations but ensures consistency.
+
+    Args:
+        df: DataFrame of eligible companies (after apply_eligibility_filter).
+        prices_df: DataFrame with columns symbol, price_date, closing_price
+                   covering the lookback window (typically 1 year of daily data).
+
+    Returns:
+        df with low_vol column added (NaN for symbols with < _MIN_VOL_DAYS rows).
+    """
+    if prices_df is None or prices_df.empty:
+        df = df.copy()
+        df["low_vol"] = np.nan
+        return df
+
+    df = df.copy()
+
+    vol_map: dict = {}
+    for symbol in df["symbol"]:
+        px = prices_df.loc[prices_df["symbol"] == symbol, "closing_price"].values.astype(float)
+        if len(px) < _MIN_VOL_DAYS:
+            vol_map[symbol] = np.nan
+            continue
+        if str(symbol).strip().endswith(".L"):
+            px = px / 100.0
+        returns = np.diff(px) / px[:-1]
+        if len(returns) < 2:
+            vol_map[symbol] = np.nan
+            continue
+        annualised_vol = float(np.std(returns, ddof=1)) * np.sqrt(252)
+        vol_map[symbol] = -annualised_vol  # negate: lower vol → higher score
+
+    df["low_vol"] = df["symbol"].map(vol_map)
+    logger.info(
+        f"Low Volatility: {df['low_vol'].notna().sum()} of {len(df)} companies "
+        f"have sufficient price history (>= {_MIN_VOL_DAYS} days)."
+    )
+    return df
+
+
+# ---------------------------------------------------------------------------
 # Step 4 - Sector-neutral 3-step scoring
 # ---------------------------------------------------------------------------
 
@@ -199,9 +267,11 @@ def _to_zscore(series: pd.Series) -> pd.Series:
 
 
 def score_all_metrics(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply 3-step Amundi scoring to all 8 metrics, sector-neutrally.
+    """Apply 3-step Amundi scoring to all metrics, sector-neutrally.
 
-    Adds columns z_bp, z_ey, z_cfy, z_dy, z_gpa, z_wca, z_ltde, z_roa.
+    Scores 8 base metrics (Value + Quality) and low_vol if the column is present.
+    Adds columns z_bp, z_ey, z_cfy, z_dy, z_gpa, z_wca, z_ltde, z_roa,
+    and z_low_vol when low_vol is present.
 
     Args:
         df: DataFrame with raw metric columns and gics_sector.
@@ -212,7 +282,11 @@ def score_all_metrics(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["__group__"] = _assign_groups(df)
 
-    for metric in list(_VALUE_WEIGHTS) + list(_QUALITY_WEIGHTS):
+    metrics = list(_VALUE_WEIGHTS) + list(_QUALITY_WEIGHTS)
+    if "low_vol" in df.columns:
+        metrics = metrics + list(_LOW_VOL_WEIGHTS)
+
+    for metric in metrics:
         z_col = f"z_{metric}"
         result = pd.Series(np.nan, index=df.index, dtype=float)
         for group, idx in df.groupby("__group__").groups.items():
@@ -281,32 +355,68 @@ def compute_quality_score(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def compute_low_vol_score(df: pd.DataFrame) -> pd.DataFrame:
+    """Low volatility z-score -> re-rank across universe -> low_vol_score.
+
+    Since Low Volatility is a single metric, the dimension score is simply
+    z_low_vol re-ranked across the full universe to normalise its scale
+    before compositing with Value and Quality.
+
+    Args:
+        df: DataFrame with z_low_vol column.
+
+    Returns:
+        DataFrame with low_vol_score (z-score) column added.
+    """
+    df = df.copy()
+    z_cols = [f"z_{m}" for m in _LOW_VOL_WEIGHTS]
+    raw = _weighted_dimension(df, z_cols, _LOW_VOL_WEIGHTS)
+    df["low_vol_score"] = _to_zscore(raw)
+    return df
+
+
 # ---------------------------------------------------------------------------
 # Step 6 - Composite score, percentile, and quintile
 # ---------------------------------------------------------------------------
 
 
 def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
-    """50% Value_Z + 50% Quality_Z -> re-rank -> composite_score, percentile, quintile.
+    """40% Value_Z + 40% Quality_Z + 20% LowVol_Z -> re-rank -> composite_score, percentile, quintile.  # noqa: E501
 
-    Missing dimension: renormalise to full weight on the available dimension.
+    Weights are renormalised across whichever dimensions are present for each firm.
+    If low_vol_score is absent (no price history supplied), falls back to 50/50 Value/Quality.
 
     Args:
-        df: DataFrame with value_score and quality_score columns.
+        df: DataFrame with value_score, quality_score, and optionally low_vol_score.
 
     Returns:
         DataFrame with composite_score, composite_percentile, quintile added.
     """
     df = df.copy()
 
-    has_v = df["value_score"].notna()
-    has_q = df["quality_score"].notna()
+    has_lv_col = "low_vol_score" in df.columns
 
-    composite_raw = pd.Series(np.nan, index=df.index, dtype=float)
-    both = has_v & has_q
-    composite_raw[both] = 0.5 * df.loc[both, "value_score"] + 0.5 * df.loc[both, "quality_score"]
-    composite_raw[has_v & ~has_q] = df.loc[has_v & ~has_q, "value_score"]
-    composite_raw[~has_v & has_q] = df.loc[~has_v & has_q, "quality_score"]
+    # Boolean masks for available dimensions
+    mask_v = df["value_score"].notna()
+    mask_q = df["quality_score"].notna()
+    mask_l = df["low_vol_score"].notna() if has_lv_col else pd.Series(False, index=df.index)
+
+    w_v = _COMPOSITE_WEIGHTS["value_score"]
+    w_q = _COMPOSITE_WEIGHTS["quality_score"]
+    w_l = _COMPOSITE_WEIGHTS["low_vol_score"]
+
+    v_vals = df["value_score"].fillna(0.0)
+    q_vals = df["quality_score"].fillna(0.0)
+    l_vals = df["low_vol_score"].fillna(0.0) if has_lv_col else pd.Series(0.0, index=df.index)
+
+    numerator = mask_v * w_v * v_vals + mask_q * w_q * q_vals + mask_l * w_l * l_vals
+    denominator = mask_v * w_v + mask_q * w_q + mask_l * w_l
+
+    composite_raw = pd.Series(
+        np.where(denominator > 0, numerator / denominator, np.nan),
+        index=df.index,
+        dtype=float,
+    )
 
     df["composite_score"] = _to_zscore(composite_raw)
 
@@ -340,11 +450,19 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
-def run_factor_pipeline(df: pd.DataFrame) -> pd.DataFrame:
-    """Full pipeline: eligibility -> raw metrics -> sector z-scores -> composite.
+def run_factor_pipeline(
+    df: pd.DataFrame,
+    prices_df: "pd.DataFrame | None" = None,
+) -> pd.DataFrame:
+    """Full pipeline: eligibility -> raw metrics -> [low vol] -> sector z-scores -> composite.
 
     Args:
         df: DataFrame from data_loader.load_factor_inputs().
+        prices_df: Optional daily price history DataFrame from
+                   data_loader.load_price_history_for_vol().
+                   When supplied, Low Volatility is computed and included
+                   in the composite (40% Value + 40% Quality + 20% Low Vol).
+                   When None or empty, composite falls back to Value/Quality only.
 
     Returns:
         DataFrame of eligible companies with all factor columns added.
@@ -352,15 +470,25 @@ def run_factor_pipeline(df: pd.DataFrame) -> pd.DataFrame:
     """
     df = apply_eligibility_filter(df)
     df = compute_raw_metrics(df)
+
+    if prices_df is not None and not prices_df.empty:
+        df = compute_low_vol_metric(df, prices_df)
+
     df = score_all_metrics(df)
     df = compute_value_score(df)
     df = compute_quality_score(df)
+
+    if "low_vol" in df.columns:
+        df = compute_low_vol_score(df)
+
     df = compute_composite(df)
 
     q_counts = df["quintile"].value_counts().sort_index().to_dict()
+    has_lv = "low_vol_score" in df.columns
     logger.info(
         f"Factor pipeline complete: {len(df)} eligible companies - "
-        f"{df['composite_score'].notna().sum()} composite scores. "
+        f"{df['composite_score'].notna().sum()} composite scores "
+        f"({'40/40/20 Value/Quality/LowVol' if has_lv else '50/50 Value/Quality fallback'}). "
         f"Quintile distribution: {q_counts}"
     )
 

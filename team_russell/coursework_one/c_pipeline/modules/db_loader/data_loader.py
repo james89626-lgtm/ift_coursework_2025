@@ -2,7 +2,7 @@
 
 import calendar
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -155,4 +155,51 @@ def load_factor_inputs(pg_config: dict, quarter_end_date: str) -> pd.DataFrame:
         f"Loaded {len(df)} companies for {quarter_end_date} "
         f"(financials lag cutoff: {lag_cutoff}, min {_MIN_YEARS} years filter)"
     )
+    return df
+
+
+def load_price_history_for_vol(
+    pg_config: dict, run_date: str, lookback_days: int = 365
+) -> pd.DataFrame:
+    """Load daily closing prices for volatility computation.
+
+    Fetches all price rows in the window (run_date − lookback_days, run_date]
+    so that annualised volatility can be computed from daily returns.
+    ~252 trading days fit in a 365-calendar-day window.
+
+    Args:
+        pg_config: PostgreSQL connection config dict.
+        run_date: Rebalance date string 'YYYY-MM-DD'.
+        lookback_days: Calendar days to look back (default 365).
+
+    Returns:
+        DataFrame with columns: symbol, price_date, closing_price.
+        Empty DataFrame if price_history is unavailable.
+    """
+    sql = text(
+        """
+        SELECT symbol, price_date, closing_price
+        FROM systematic_equity.price_history
+        WHERE price_date <= :run_date
+          AND price_date >  :start_date
+        ORDER BY symbol, price_date
+    """
+    )
+
+    run_dt = date.fromisoformat(run_date)
+    start_dt = run_dt - timedelta(days=lookback_days)
+
+    engine = _engine(pg_config)
+    try:
+        with engine.connect() as conn:
+            df = pd.read_sql(
+                sql,
+                conn,
+                params={"run_date": run_date, "start_date": start_dt.isoformat()},
+            )
+    except Exception as exc:
+        logger.warning(f"Could not load price history for vol (skipping Low Vol factor): {exc}")
+        return pd.DataFrame(columns=["symbol", "price_date", "closing_price"])
+
+    logger.info(f"Loaded {len(df)} price rows for volatility ({start_dt} to {run_date})")
     return df
