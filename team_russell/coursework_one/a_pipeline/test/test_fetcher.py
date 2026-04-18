@@ -3,12 +3,13 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
-from modules.fetcher.alpha_vantage_fetcher import fetch_balance_sheet, fetch_income_statement
+
 from modules.fetcher.yfinance_fetcher import fetch_prices
+from modules.fetcher.alpha_vantage_fetcher import fetch_balance_sheet, fetch_income_statement
 from modules.fetcher.yfinance_financial_fetcher import (
+    fetch_financials_yfinance,
     _extract_bs_reports,
     _extract_inc_reports,
-    fetch_financials_yfinance,
 )
 
 
@@ -67,7 +68,9 @@ class TestAlphaVantageFetcher:
     @patch("modules.fetcher.alpha_vantage_fetcher.time.sleep")
     def test_fetch_balance_sheet_returns_none_on_rate_limit(self, mock_sleep, mock_get):
         mock_get.return_value.raise_for_status = MagicMock()
-        mock_get.return_value.json.return_value = {"Note": "API call frequency limit reached."}
+        mock_get.return_value.json.return_value = {
+            "Note": "API call frequency limit reached."
+        }
 
         result = fetch_balance_sheet("AAPL", "demo")
 

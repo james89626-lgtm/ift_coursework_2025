@@ -29,26 +29,20 @@ class TestLoadCompanies:
 
     @patch("modules.db_loader.company_loader.create_engine")
     def test_returns_list_of_company_objects(self, mock_engine_cls):
-        self._mock_engine(
-            mock_engine_cls,
-            [
-                ("AAPL", "Apple Inc.", "Technology", "Tech Hardware", "USA", "North America"),
-                ("MSFT", "Microsoft Corp.", "Technology", "Software", "USA", "North America"),
-            ],
-        )
+        self._mock_engine(mock_engine_cls, [
+            ("AAPL", "Apple Inc.", "Technology", "Tech Hardware", "USA", "North America"),
+            ("MSFT", "Microsoft Corp.", "Technology", "Software", "USA", "North America"),
+        ])
         result = load_companies(self._cfg())
         assert len(result) == 2
         assert all(isinstance(c, Company) for c in result)
 
     @patch("modules.db_loader.company_loader.create_engine")
     def test_symbols_are_correct(self, mock_engine_cls):
-        self._mock_engine(
-            mock_engine_cls,
-            [
-                ("AAPL", "Apple Inc.", "Technology", "Tech Hardware", "USA", "North America"),
-                ("MSFT", "Microsoft Corp.", "Technology", "Software", "USA", "North America"),
-            ],
-        )
+        self._mock_engine(mock_engine_cls, [
+            ("AAPL", "Apple Inc.", "Technology", "Tech Hardware", "USA", "North America"),
+            ("MSFT", "Microsoft Corp.", "Technology", "Software", "USA", "North America"),
+        ])
         result = load_companies(self._cfg())
         assert result[0].symbol == "AAPL"
         assert result[1].symbol == "MSFT"
@@ -62,15 +56,8 @@ class TestLoadCompanies:
     @patch("modules.db_loader.company_loader.create_engine")
     def test_connection_url_contains_host_and_database(self, mock_engine_cls):
         self._mock_engine(mock_engine_cls, [])
-        load_companies(
-            {
-                "user": "myuser",
-                "password": "mypass",
-                "host": "myhost",
-                "port": 5439,
-                "database": "mydb",
-            }
-        )
+        load_companies({"user": "myuser", "password": "mypass",
+                        "host": "myhost", "port": 5439, "database": "mydb"})
         url = mock_engine_cls.call_args[0][0]
         assert "myhost" in url
         assert "mydb" in url

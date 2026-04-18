@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+
 from modules.db_loader.data_loader import load_factor_inputs
 
 
@@ -11,27 +12,25 @@ def _cfg():
 
 
 def _sample_df():
-    return pd.DataFrame(
-        {
-            "symbol": ["AAPL", "MSFT"],
-            "gics_sector": ["Technology", "Technology"],
-            "closing_price": [150.0, 300.0],
-            "shares_outstanding": [1_000_000, 2_000_000],
-            "total_assets": [500e6, 800e6],
-            "total_liabilities": [200e6, 300e6],
-            "net_income_ttm": [10e6, 30e6],
-            "ebitda_ttm": [20e6, 50e6],
-            "total_debt": [50e6, 100e6],
-            "cash_and_equivalents": [10e6, 20e6],
-            "book_value": [300e6, 500e6],
-            "revenue": [120e6, 300e6],
-            "gross_profit": [60e6, 150e6],
-            "free_cash_flow": [8e6, 25e6],
-            "current_assets": [80e6, 120e6],
-            "current_liabilities": [40e6, 60e6],
-            "annual_dividend_rate": [0.96, 0.0],
-        }
-    )
+    return pd.DataFrame({
+        "symbol": ["AAPL", "MSFT"],
+        "gics_sector": ["Technology", "Technology"],
+        "closing_price": [150.0, 300.0],
+        "shares_outstanding": [1_000_000, 2_000_000],
+        "total_assets": [500e6, 800e6],
+        "total_liabilities": [200e6, 300e6],
+        "net_income_ttm": [10e6, 30e6],
+        "ebitda_ttm": [20e6, 50e6],
+        "total_debt": [50e6, 100e6],
+        "cash_and_equivalents": [10e6, 20e6],
+        "book_value": [300e6, 500e6],
+        "revenue": [120e6, 300e6],
+        "gross_profit": [60e6, 150e6],
+        "free_cash_flow": [8e6, 25e6],
+        "current_assets": [80e6, 120e6],
+        "current_liabilities": [40e6, 60e6],
+        "annual_dividend_rate": [0.96, 0.0],
+    })
 
 
 def _patch_read_sql(return_value):

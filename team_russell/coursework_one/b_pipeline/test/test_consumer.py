@@ -4,6 +4,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 from confluent_kafka import KafkaError
+
 from modules.kafka_consumer.consumer import RawDataConsumer
 
 
@@ -117,6 +118,8 @@ class TestRawDataConsumer:
         payloads = [{"symbol": "AAPL"}, {"symbol": "MSFT"}, {"symbol": "GOOG"}]
 
         consumer = RawDataConsumer("localhost:9092")
-        results = _consume_with_msgs(consumer, mock_consumer, [_make_msg(p) for p in payloads])
+        results = _consume_with_msgs(
+            consumer, mock_consumer, [_make_msg(p) for p in payloads]
+        )
 
         assert results == payloads
