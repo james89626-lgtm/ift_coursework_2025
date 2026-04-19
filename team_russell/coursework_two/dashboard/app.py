@@ -317,8 +317,8 @@ elif page == "🔬 IC Analysis":
     st.plotly_chart(fig4, use_container_width=True)
 
     st.subheader("Period-by-Period Detail")
-    display_ic = ic_df[["start_date","end_date","ic_pct","p_value","n","significant"]].copy()
-    display_ic.columns = ["Start","End","IC (%)","p-value","N stocks","Significant"]
+    display_ic = ic_df[["start_date","end_date","ic_pct","n_stocks"]].copy()
+    display_ic.columns = ["Start","End","IC (%)","N stocks"]
 
     def colour_ic(row):
         if row["IC (%)"] > 0:
@@ -327,7 +327,7 @@ elif page == "🔬 IC Analysis":
 
     st.dataframe(
         display_ic.style.apply(colour_ic, axis=1).format({
-            "IC (%)": "{:+.3f}%", "p-value": "{:.4f}"
+            "IC (%)": "{:+.3f}%"
         }),
         use_container_width=True, hide_index=True,
     )

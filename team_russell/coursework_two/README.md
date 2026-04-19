@@ -16,14 +16,14 @@ The portfolio ranks all eligible stocks by a composite factor score, selects the
 | Metric | Value |
 |---|---|
 | Backtest period | Dec 2015 – Dec 2025 (40 quarters) |
-| Q1 annualised net return | 13.06% p.a. |
-| Q1 annualised volatility | 16.56% |
-| Q1 Sharpe ratio | 0.789 |
-| Q1-Q5 spread | +4.03% p.a. |
-| IC hit rate | 60.0% (24 of 40 quarters) |
-| ICIR | 0.189 |
-| Buffer-zone Sharpe (robustness) | 0.915 |
-| Alpha vs EW universe | +2.49% p.a. |
+| Q1 annualised net return | 12.97% p.a. |
+| Q1 annualised volatility | 16.27% |
+| Q1 Sharpe ratio | 0.797 |
+| Q1-Q5 spread | +3.26% p.a. |
+| IC hit rate | 57.5% (23 of 40 quarters) |
+| ICIR | 0.161 |
+| Buffer-zone Sharpe (robustness) | 0.911 |
+| Alpha vs EW universe | +1.87% p.a. |
 
 ---
 
@@ -52,7 +52,7 @@ poetry run python ../coursework_two/scripts/step06_ic_analysis.py
 | 01 | `step01_portfolio_returns.py` | Initial 12-quarter returns from PostgreSQL + yfinance | `stock_returns.csv` |
 | 02 | `step02_add_momentum.py` | Add Momentum as 3rd factor; save model comparison chart | `stock_returns.csv` (updated), `06_model_comparison.png` |
 | 03 | `step03_extend_2022.py` | Extend to Dec 2021, adds 2022 bear market (16 quarters) | `stock_returns_extended.csv` |
-| 04 | `step04_wrds_pull.py` _(skip — needs WRDS credentials)_ | Pull 10-year fundamentals from WRDS/Compustat | PostgreSQL `factor_values` (2015–2024) |
+| 04 | `step04_wrds_pull.py` _(skip — needs WRDS credentials)_ | Pull annual fundamentals from WRDS/Compustat (`comp.funda`). Writes to Dec 31 dates only — scores carry forward to Q1/Q2/Q3 in step05. | PostgreSQL `factor_values` (Dec 31 dates) |
 | 05 | `step05_extend_2015.py` | Extend to Dec 2015 — full 40-quarter dataset | `stock_returns_10year.csv` |
 
 ### Phase 2 — Analysis _(all read from `stock_returns_10year.csv`)_

@@ -570,19 +570,10 @@ def main():
 
     new_stock_df = pd.concat(new_stock_rows, ignore_index=True)
 
-    # Step 3: Combine with existing stock returns
-    existing_stock = pd.read_csv(RESULTS / "stock_returns.csv")
-    existing_stock["start_date"] = pd.to_datetime(existing_stock["start_date"])
-    existing_stock["end_date"]   = pd.to_datetime(existing_stock["end_date"])
-
+    # Step 3: Save new periods only (stock_returns.csv no longer needed)
     new_stock_df["start_date"] = pd.to_datetime(new_stock_df["start_date"])
     new_stock_df["end_date"]   = pd.to_datetime(new_stock_df["end_date"])
-
-    # Remove any existing rows for these periods (idempotent)
-    new_period_starts = new_stock_df["start_date"].unique()
-    existing_filtered = existing_stock[~existing_stock["start_date"].isin(new_period_starts)]
-    combined = pd.concat([new_stock_df, existing_filtered], ignore_index=True)
-    combined = combined.sort_values(["start_date", "symbol"]).reset_index(drop=True)
+    combined = new_stock_df.sort_values(["start_date", "symbol"]).reset_index(drop=True)
 
     combined.to_csv(RESULTS / "stock_returns_extended.csv", index=False)
     print(f"\n  Saved stock_returns_extended.csv ({len(combined)} rows, "

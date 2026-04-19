@@ -840,15 +840,53 @@ def main():
     print("PHASE 4: Combining all results")
     print("="*55)
 
-    # Load existing extended returns (step 11 output: 2022–2025)
+    # All 16 periods from 2022-2025 that should exist
+    all_extended_periods = [
+        ("2021-12-31", "2022-03-31"), ("2022-03-31", "2022-06-30"),
+        ("2022-06-30", "2022-09-30"), ("2022-09-30", "2022-12-31"),
+        ("2022-12-31", "2023-03-31"), ("2023-03-31", "2023-06-30"),
+        ("2023-06-30", "2023-09-30"), ("2023-09-30", "2023-12-31"),
+        ("2023-12-31", "2024-03-31"), ("2024-03-31", "2024-06-30"),
+        ("2024-06-30", "2024-09-30"), ("2024-09-30", "2024-12-31"),
+        ("2024-12-31", "2025-03-31"), ("2025-03-31", "2025-06-30"),
+        ("2025-06-30", "2025-09-30"), ("2025-09-30", "2025-12-31"),
+    ]
+
+    # Load whatever exists, then compute any missing periods from DB
     existing_path = RESULTS / "stock_returns_extended.csv"
     if existing_path.exists():
         existing = pd.read_csv(existing_path)
         existing["start_date"] = pd.to_datetime(existing["start_date"])
         existing["end_date"]   = pd.to_datetime(existing["end_date"])
+        print(f"  Loaded stock_returns_extended.csv ({len(existing)} rows, "
+              f"{existing['start_date'].nunique()} periods)")
     else:
         existing = pd.DataFrame()
-        print("  Warning: stock_returns_extended.csv not found — using new periods only")
+
+    already_have = set()
+    if not existing.empty:
+        for _, grp in existing.groupby(["start_date", "end_date"]):
+            s = grp["start_date"].iloc[0].strftime("%Y-%m-%d")
+            e = grp["end_date"].iloc[0].strftime("%Y-%m-%d")
+            already_have.add((s, e))
+
+    missing = [(s, e) for s, e in all_extended_periods if (s, e) not in already_have]
+    if missing:
+        print(f"  Computing {len(missing)} missing extended periods from DB...")
+        extra_rows = []
+        for s, e in missing:
+            period_df = compute_period_returns(eng, s, e)
+            if not period_df.empty:
+                extra_rows.append(period_df)
+                print(f"    {s} → {e}: {len(period_df)} returns")
+        if extra_rows:
+            extra = pd.concat(extra_rows, ignore_index=True)
+            extra["start_date"] = pd.to_datetime(extra["start_date"])
+            extra["end_date"]   = pd.to_datetime(extra["end_date"])
+            existing = pd.concat([existing, extra], ignore_index=True)
+            existing = existing.sort_values(["start_date", "symbol"]).reset_index(drop=True)
+            existing.to_csv(RESULTS / "stock_returns_extended.csv", index=False)
+            print(f"  Updated stock_returns_extended.csv ({len(existing)} rows)")
 
     all_returns = (pd.concat([new_returns, existing], ignore_index=True)
                    .sort_values(["start_date", "symbol"])
