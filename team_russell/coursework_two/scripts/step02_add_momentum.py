@@ -1,33 +1,25 @@
-"""Step 8 — Add Momentum as 4th factor and recompute composite scores.
+"""Step 02 — Add Momentum as 3rd factor (SUPERSEDED by step04 + step05).
 
-Momentum definition (standard academic 12-1 month):
-  momentum = (P_{t-1m} / P_{t-12m}) - 1
-  Skip the most recent month to avoid short-term reversal effect.
-  e.g. for Dec 31, 2023 rebalance:
-       numerator   = price at Nov 30, 2023
-       denominator = price at Dec 31, 2022
+DEPRECATED: This script was used in the early pipeline (12-quarter window,
+2022–2025) to add Momentum to the original CW1 Value+Quality model.
+It has been superseded by:
+  - step04_wrds_pull.py  — full TTM quarterly fundamentals from WRDS
+  - step05_extend_2015.py — Momentum integrated into the full 40-quarter dataset
 
-  High momentum (stock went up over past year) → high score → desirable.
+This script is kept for reference only. Do NOT run it as part of the
+current pipeline — it reads stale CSVs (stock_returns.csv, quintile_returns.csv)
+that no longer reflect the current model.
 
-New composite weights (3-factor model):
-  40% Value + 40% Quality + 20% Momentum
+Original purpose:
+  Adds 12-1 month Momentum as the 3rd factor (40% Value + 40% Quality + 20% Momentum)
+  to the CW1 baseline (Value + Quality only). Downloads prices via yfinance,
+  applies sector-neutral z-scoring, and updates the PostgreSQL factor_values table.
 
-Process for each rebalance date:
-  1. Download 14 months of daily prices (to cover 12m + 1m skip + buffer)
-  2. Compute 12-1 month momentum for each symbol
-  3. Apply sector-neutral 3-step z-scoring
-  4. Recompute composite with 35/35/15/15 weights
-  5. Update DB and save updated factor_values.csv
-
-Outputs:
-  static/factor_values_4factor.csv   — updated scores with momentum
-  results/momentum_comparison.csv    — 3-factor vs 4-factor performance
-  results/charts/12_4factor_cumulative.png
-  results/charts/13_3vs4_factor_comparison.png
-
-Usage:
-    cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step8_add_momentum.py
+Stale outputs (no longer used):
+  static/factor_values_4factor.csv
+  results/momentum_comparison.csv
+  results/charts/12_4factor_cumulative.png   (deleted)
+  results/charts/13_3vs4_factor_comparison.png (deleted)
 """
 
 import math

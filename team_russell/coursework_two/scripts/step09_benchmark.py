@@ -1,4 +1,4 @@
-"""Step 12 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
+"""Step 09 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
 
 Adds proper market index benchmarks alongside the internal equal-weighted universe
 benchmark used in earlier steps.
@@ -15,13 +15,12 @@ For each quarterly holding period:
 
 Outputs:
   results/benchmark_comparison.csv
-  results/charts/21_q1_vs_benchmarks.png
-  results/charts/22_benchmark_nav.png
-  results/charts/23_q1_alpha_vs_benchmarks.png
+  results/charts/04_benchmark_comparison.png
+  results/charts/05_benchmark_alpha.png
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step12_benchmark_comparison.py
+    poetry run python ../coursework_two/scripts/step09_benchmark.py
 """
 
 import warnings
@@ -249,7 +248,7 @@ def chart_alpha_per_period(comp_df: pd.DataFrame):
                  "Blue = outperformed, Red = underperformed | Shading = 2022 bear market",
                  fontsize=12, fontweight="bold")
     fig.tight_layout()
-    path = CHARTS / "22_q1_alpha_vs_benchmarks.png"
+    path = CHARTS / "05_benchmark_alpha.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     print(f"  Saved {path.name}")
@@ -324,6 +323,7 @@ def main():
     # ── Chart ─────────────────────────────────────────────────────────────────
     print("\nGenerating chart...")
     chart_nav_comparison(comp_df)
+    chart_alpha_per_period(comp_df)
 
     print(f"\nSaved to {RESULTS}")
 

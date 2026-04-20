@@ -14,8 +14,8 @@ Window: Dec 2022 – Sep 2025 (12 quarters) — periods with full individual fac
 
 Outputs:
   results/factor_attribution.csv
-  results/charts/07_factor_attribution_nav.png
-  results/charts/08_factor_attribution_bar.png
+  results/charts/08_factor_attribution_nav.png
+  results/charts/09_factor_attribution_bar.png
 
 Usage:
     cd team_russell/coursework_one
@@ -188,7 +188,7 @@ def chart_nav(port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str)
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.0f"))
     fig.tight_layout()
 
-    out = CHARTS / "07_factor_attribution_nav.png"
+    out = CHARTS / "08_factor_attribution_nav.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
@@ -220,7 +220,7 @@ def chart_period_bars(port_df: pd.DataFrame):
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
     fig.tight_layout()
 
-    out = CHARTS / "08_factor_attribution_bar.png"
+    out = CHARTS / "09_factor_attribution_bar.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")

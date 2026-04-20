@@ -13,7 +13,7 @@ the 20% quintile boundary, without changing the strategy signal.
 
 Outputs:
   results/buffer_comparison.csv
-  results/charts/06_buffer_zone.png
+  results/charts/05_buffer_zone.png
 
 Usage:
     cd team_russell/coursework_one
@@ -200,7 +200,7 @@ def chart(orig_to: pd.DataFrame, buf_to: pd.DataFrame,
     ax2.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
 
     fig.tight_layout()
-    out = CHARTS / "06_buffer_zone.png"
+    out = CHARTS / "05_buffer_zone.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
