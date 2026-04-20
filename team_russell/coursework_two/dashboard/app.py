@@ -188,7 +188,7 @@ if page == "🏠 Overview":
         RF_ANNUAL = 0.0214  # mean 3-month T-bill yield Dec 2015–Dec 2025
         def bm_stats(col):
             r = bm_df[col]
-            ann = (1 + r).prod() ** (4 / len(r)) - 1
+            ann = (1 + r.mean()) ** 4 - 1
             vol = r.std(ddof=1) * np.sqrt(4)
             return ann * 100, vol * 100, (ann - RF_ANNUAL) / vol if vol else 0
 

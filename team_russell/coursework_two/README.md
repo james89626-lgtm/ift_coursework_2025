@@ -64,7 +64,7 @@ poetry run python ../coursework_two/scripts/step11_factor_attribution.py
 | 09 | `step09_benchmark.py` | Compare Q1 vs SPY / MSCI World / MSCI ACWI | `benchmark_comparison.csv`, `04_benchmark_comparison.png`, `05_benchmark_alpha.png` |
 | 10 | `step10_final_charts.py` | Regenerate primary NAV charts | `01_10year_nav.png`, `02_q1_vs_q5.png` |
 | 11 | `step11_factor_attribution.py` | Value vs Quality vs Momentum vs Composite | `factor_attribution.csv`, `08_factor_attribution_nav.png`, `09_factor_attribution_bar.png` |
-| 12 | `step12_long_short.py` _(optional)_ | Long Q1 / Short Q5 robustness test | `long_short_returns.csv` |
+| 12 | `step12_long_short.py` _(optional)_ | Long Q1 / Short Q5 robustness test | `long_short_returns.csv`, `10_long_short_cumulative.png`, `11_long_short_per_period.png`, `12_long_short_q1q5.png` |
 
 ---
 
@@ -115,17 +115,21 @@ results/
   buffer_comparison.csv         — Buffer zone vs original (step08)
   benchmark_comparison.csv      — Q1 vs SPY/URTH/ACWI (step09)
   factor_attribution.csv        — Single-factor vs composite (step11)
+  long_short_returns.csv        — Long-short portfolio returns (step12, optional)
   charts/
     01_10year_nav.png               — PRIMARY: 10-year quintile NAV (step10)
     02_q1_vs_q5.png                 — Q1 vs Q5 comparison, 40 quarters (step10)
     03_ic_per_period.png            — IC per quarter, 40 periods (step06)
     04_benchmark_comparison.png     — Q1 vs S&P 500 / MSCI World / MSCI ACWI (step09)
-    05_buffer_zone.png              — Buffer zone robustness test (step08)
     05_benchmark_alpha.png          — Q1 quarterly alpha vs benchmarks (step09)
+    05_buffer_zone.png              — Buffer zone robustness test (step08)
     06_turnover_per_period.png      — Q1 turnover per quarter (step07)
     07_sector_active_weights.png    — Sector active weight heatmap (step07)
     08_factor_attribution_nav.png   — Single-factor vs composite NAV (step11)
     09_factor_attribution_bar.png   — Per-quarter factor attribution (step11)
+    10_long_short_cumulative.png    — Long-Short vs Long-Only vs EW NAV (step12)
+    11_long_short_per_period.png    — Long-Short return per quarter (step12)
+    12_long_short_q1q5.png          — Q1 vs Q5 gross returns per quarter (step12)
 
 api/
   main.py     — FastAPI application (8 endpoints)

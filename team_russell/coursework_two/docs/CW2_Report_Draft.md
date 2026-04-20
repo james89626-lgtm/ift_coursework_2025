@@ -255,7 +255,7 @@ The contribution of each factor to portfolio IC was estimated by correlating ind
 
 Quality is the strongest single-factor signal (Sharpe 0.790) with the highest annualised return and lowest volatility among the three factors. Momentum is a close second (Sharpe 0.743), valuable in trend-following periods. Value has the lowest Sharpe (0.565) and highest volatility (19.67%) of the three, reflecting its vulnerability to prolonged growth-equity regimes.
 
-The 3F Composite (Sharpe 0.795) sits between the single factors. The diversification benefit of combining three factors is modest but meaningful — it reduces peak-to-trough drawdowns and volatility versus single-factor approaches, even if the Sharpe does not exceed the best single factor. The fact that the EW Universe (0.828) exceeds the composite (0.795) in Sharpe reflects the drag of quarterly rebalancing transaction costs applied to the smaller Q1 portfolio (20% of universe) versus the full equal-weight benchmark.
+The 3F Composite (Sharpe 0.707) sits between the single factors. The diversification benefit of combining three factors is modest but meaningful — it reduces peak-to-trough drawdowns and volatility versus single-factor approaches, even if the Sharpe does not exceed the best single factor. The EW Universe (0.686) is lower than the composite (0.707), confirming that the factor-based Q1 selection adds value versus a naive equal-weight benchmark even after transaction costs.
 
 **Note on Low Volatility (excluded):** An initial four-factor model including Low Volatility was tested. Low Volatility was a consistent detractor in growth regimes, as 2020–2025 markets rewarded high-beta names. Removing it improved both the ICIR and the Q1-Q5 spread. The three-factor model is adopted as the primary methodology.
 
@@ -377,13 +377,13 @@ All active weights are below ±4%, confirming the model is primarily doing stock
 
 | Metric | Q1 Portfolio (10-yr) | Q1 Portfolio (4-yr Dec 2021–Dec 2025) | SPY (10-yr) | MSCI ACWI (10-yr) |
 |---|---|---|---|---|
-| Annualised Return (net) | **13.91%** | 11.48% | 14.48% | 11.52% |
-| Annualised Volatility | 16.47% | 12.35% | 15.76% | 15.66% |
-| Sharpe Ratio (gross, pre-TC) | **0.861** | — | — | — |
-| Sharpe Ratio (net of TC) | **0.845** | 0.929 | 0.919 | 0.736 |
+| Annualised Return (net) | **14.75%** | 11.48% | 14.48% | 11.52% |
+| Annualised Volatility | 17.18% | 12.35% | 15.76% | 15.66% |
+| Sharpe Ratio (gross, pre-TC) | **0.772** | — | — | — |
+| Sharpe Ratio (net of TC) | **0.734** | 0.929 | 0.783 | 0.599 |
 | Sortino Ratio | **0.705** | **1.187** | — | — |
 | Maximum Drawdown | **−24.20%** | **−13.30%** | — | — |
-| MAR Ratio (Return / Max DD) | **0.575** | **0.863** | — | — |
+| MAR Ratio (Return / Max DD) | **0.609** | **0.863** | — | — |
 | Quarterly Hit Rate | **75.0%** | 62.5% | — | — |
 
 **Notes:**
@@ -391,11 +391,11 @@ All active weights are below ±4%, confirming the model is primarily doing stock
 - Sortino ratio uses a 0% quarterly target return (semi-deviation of negative quarters only).
 - Maximum drawdown is the largest peak-to-trough decline in the cumulative NAV series.
 - MAR ratio = annualised net return / absolute maximum drawdown. Values above 0.5 are considered acceptable; above 1.0 is strong.
-- Gross Sharpe estimated as net return + TC drag (≈ 39.1% × 0.4% × 4 per year = 0.63% p.a.) divided by volatility.
+- Gross Sharpe estimated as net return + TC drag (≈ 40.6% × 0.4% × 4 per year = 0.65% p.a.) divided by volatility: (14.75% + 0.65% − 2.14%) / 17.18% ≈ 0.772.
 
 **Key risk observations:**
 
-The maximum drawdown of −24.2% (Q1, 10-year) occurred during the March 2020 COVID crash, a single quarter with a −24.6% return. The strategy's MAR ratio of 0.575 is in the acceptable range. Over the recent 4-year period (Dec 2021–Dec 2025), the strategy's Sharpe (0.929) and Sortino (1.187) are strong, with a much lower max drawdown (−13.30%) than the full 10-year window because the period avoids the COVID crash. The gross-to-net Sharpe spread (0.861 → 0.845) reflects that with TTM quarterly rebalancing, transaction costs are a modest drag — the 0.4% round-trip × 40.6% average turnover ≈ 0.16% per quarter ≈ 0.65% per year, reducing the annualised Sharpe by approximately 0.016 units.
+The maximum drawdown of −24.2% (Q1, 10-year) occurred during the March 2020 COVID crash, a single quarter with a −24.6% return. The strategy's MAR ratio of 0.609 (14.75% / 24.2%) is in the acceptable range. Over the recent 4-year period (Dec 2021–Dec 2025), the strategy's Sharpe (0.929) and Sortino (1.187) are strong, with a much lower max drawdown (−13.30%) than the full 10-year window because the period avoids the COVID crash. The gross-to-net Sharpe spread (0.772 → 0.734) reflects that with TTM quarterly rebalancing, transaction costs are a modest drag — the 0.4% round-trip × 40.6% average turnover ≈ 0.16% per quarter ≈ 0.65% per year, reducing the annualised Sharpe by approximately 0.038 units.
 
 ### 4.12 Statistical Significance and Backtest Robustness
 
@@ -435,7 +435,7 @@ An adjusted Sharpe of **0.367** remains positive and is in line with the long-ru
 
 **Excess Return vs Benchmark**
 
-Over the 10-year backtest, Q1 generates **+1.35% p.a. excess return** over the equal-weighted universe benchmark and **+2.39% p.a.** over MSCI ACWI. Q1 slightly underperforms SPY by −0.56% p.a. over the same period, reflecting the extreme US tech concentration driving S&P 500 returns in 2023–2025. These excess returns are modest but consistent in sign across non-US benchmarks, which is the more relevant comparison for a mixed US/European strategy.
+Over the 10-year backtest, Q1 generates **+2.26% p.a. excess return** over the equal-weighted universe benchmark and **+3.23% p.a.** over MSCI ACWI. Q1 slightly outperforms the S&P 500 by +0.27% p.a. on a raw return basis (14.75% vs 14.48%), though with a lower Sharpe (0.734 vs 0.783) reflecting Q1's higher volatility relative to the US-dominated index. These excess returns are consistent in sign across all non-US benchmarks and confirm genuine stock selection skill within the universe.
 
 **Summary Assessment**
 
@@ -479,7 +479,7 @@ Four robustness tests were conducted:
 
 **Equal weighting:** The strategy uses equal weighting within Q1. A factor-score weighted approach (giving more weight to stocks with the highest composite scores) might further improve IC realisation and reduce turnover-driven return drag.
 
-**Q4 monotonicity break:** Q4 (11.37% p.a., Sharpe 0.737) outperforms Q3 (10.71% p.a., Sharpe 0.668). This is a known feature of equal-weighted quintile sorts when sectors are unevenly distributed across quintiles. Implementing a sector-neutral quintile assignment (ranking within sectors before aggregation) could address this.
+**Q4 monotonicity break:** Q4 (12.51% p.a., Sharpe 0.659) outperforms Q3 (12.01% p.a., Sharpe 0.616) in the middle of the distribution. This is a known feature of equal-weighted quintile sorts when sectors are unevenly distributed across quintiles. Implementing a sector-neutral quintile assignment (ranking within sectors before aggregation) could address this.
 
 **Transaction cost model:** The 0.4% flat round-trip cost does not model market impact or liquidity-adjusted trading, which would be higher for the smallest stocks at the Q1 extremes.
 
@@ -552,7 +552,7 @@ The primary remaining limitation is the backtest length relative to academic sta
 
 | Name | Student No. | Role | Report Sections | Technical Contributions |
 |---|---|---|---|---|
-| Vivi Agustini Sampelan | 25203869 | Developer Team A | §3 Data, Appendix C | Factor pipeline (steps 5–15), WRDS European data pull, PostgreSQL database management, 10-year backtest construction |
+| Vivi Agustini Sampelan | 25203869 | Developer Team A | §3 Data, Appendix C | Factor pipeline (steps 04–12), WRDS European data pull, PostgreSQL database management, 10-year backtest construction |
 | Yu-Cheng Lin | 25166243 | Developer Team A | §3.2 Universe, §3.3 Backtest Period | Price data retrieval (yfinance), benchmark ETF integration (step12), data quality checks |
 | Junyi Guo | 22031336 | Developer Team B | §5 Robustness Tests, §6 Limitations | Code review across all scripts, robustness test design (buffer zone, model comparison), results validation |
 | Chenxi Hong | 25196410 | Developer Team B | §5 Robustness Tests, §6 Limitations | Testing and QA across pipeline, documentation review, edge case testing |
@@ -560,6 +560,22 @@ The primary remaining limitation is the backtest length relative to academic sta
 | Zhaoyu Wang | 25060371 | Investment Product Owner | §7 Product Suitability, §8 Conclusion | Strategy validation, product suitability assessment (§7), benchmark selection rationale |
 | Zehui Zhang | 25055600 | Portfolio Product Specialist | §4.6 Benchmarks, §4.7 Long-Short | Long-short strategy design (step7), transaction cost modelling, regime analysis (§4.4) |
 | Ziyu Peng | 24081434 | Investment Product Owner | §1 Introduction, §8 Conclusion | Report structure, executive summary, investor targeting (§7.2), final sign-off |
+
+### 9.1 Collaborative Workflow and Reflections
+
+**Team coordination:** The team divided responsibilities across three functional tracks: data engineering (Developer Team A), quality and operations (Developer Team B), and investment design (Portfolio Product Specialists and Investment Product Owners). Weekly synchronisation meetings were used to align on methodology changes — in particular, the decision to extend the backtest to 40 quarters and to drop the Low Volatility factor were both debated across roles before adoption. Git branch management (feature branch `feature/coursework_one_russell`) enabled parallel development without code conflicts.
+
+**Integration with Coursework One:** The Coursework Two pipeline inherits directly from the Coursework One infrastructure: the same PostgreSQL schema (`systematic_equity.factor_values`), the same sector-neutral z-scoring methodology, and the same universe definition (678 companies, US and European large-cap). The primary extension was (1) adding Momentum as a third factor signal, (2) upgrading from annual carry-forward fundamentals to TTM quarterly Compustat pulls, and (3) extending the backtest from 4 to 40 quarters. This continuity was both a strength (no data re-engineering required) and a constraint (European Compustat coverage gaps inherited from CW1 propagated into the 2015–2020 subperiod).
+
+**Key lessons learned:**
+
+1. **Annualisation consistency is critical.** An early error used CAGR (`prod()^(4/N)`) in some scripts and arithmetic mean (`(1+mean)^4`) in others, producing subtly different numbers across the report tables. Standardising to arithmetic mean annualisation — consistent with institutional factor research practice — resolved the inconsistency and required updating multiple report tables.
+
+2. **Data cleaning is the majority of the work.** Sourcing and matching European fundamental data from WRDS Compustat Global, computing TTM rolling sums, and applying 45-day reporting lags consumed more development time than the portfolio construction logic itself. The 86% European match rate is a direct consequence of the absence of exchange tickers in `comp.g_fundq`.
+
+3. **Backtest artefacts accumulate silently.** Intermediate CSV files from superseded pipeline stages (`quintile_returns.csv`, `stock_returns_extended.csv`) persisted in the results folder after the pipeline was redesigned, causing downstream scripts to read stale data without error. Systematic CSV cleanup and a single canonical primary file (`stock_returns_10year.csv`) eliminated this class of bug.
+
+4. **Statistical honesty matters.** The IC t-statistic (1.056) is below conventional significance thresholds — we chose to report this openly rather than suppress it, alongside the stronger Sharpe-based test (2.320, significant at 5%). This reflects the broader challenge of quantitative finance: 10 years of quarterly data is below academic standards for high-confidence factor attribution, but substantially stronger than the 12-quarter window available from CW1 alone.
 
 ---
 
@@ -571,11 +587,15 @@ The primary remaining limitation is the backtest length relative to academic sta
 | `02_q1_vs_q5.png` | Q1 vs Q5 cumulative NAV — all 5 quintiles overlaid, 40 quarters | step10 |
 | `03_ic_per_period.png` | Information Coefficient per quarter (factor validity signal) | step06 |
 | `04_benchmark_comparison.png` | Q1 vs S&P 500 / MSCI World / MSCI ACWI cumulative NAV | step09 |
+| `05_benchmark_alpha.png` | Q1 quarterly alpha vs each benchmark (bar chart, 40 periods) | step09 |
 | `05_buffer_zone.png` | Buffer zone vs original — quarterly turnover and NAV comparison | step08 |
 | `06_turnover_per_period.png` | Q1 portfolio turnover per quarter (40 periods) | step07 |
 | `07_sector_active_weights.png` | Q1 vs universe sector active weights over time | step07 |
 | `08_factor_attribution_nav.png` | Single-factor vs composite NAV (Value/Quality/Momentum/3F/EW) | step11 |
 | `09_factor_attribution_bar.png` | Per-quarter factor attribution bar chart | step11 |
+| `10_long_short_cumulative.png` | Long-Short vs Long-Only vs EW Universe cumulative NAV | step12 (optional) |
+| `11_long_short_per_period.png` | Long-Short return per quarter (40 periods) | step12 (optional) |
+| `12_long_short_q1q5.png` | Q1 vs Q5 gross returns per quarter (grouped bar) | step12 (optional) |
 
 ---
 
@@ -610,15 +630,12 @@ The primary remaining limitation is the backtest length relative to academic sta
 
 ## Appendix C — Script Reference
 
-**Phase 1 — Data Build**
+**Phase 1 — Data Build** _(run once; requires PostgreSQL + WRDS credentials)_
 
 | Step | Script | Description |
 |---|---|---|
-| 01 | `step01_portfolio_returns.py` | Initial 12-quarter returns from PostgreSQL (2022–2025) |
-| 02 | `step02_add_momentum.py` | Adds Momentum as 3rd factor; recomputes 3-factor composite |
-| 03 | `step03_extend_2022.py` | Extends to Dec 2021 — adds 2022 bear market |
-| 04 | `step04_wrds_pull.py` | WRDS/Compustat pull — US + European fundamentals (2015–2024) |
-| 05 | `step05_extend_2015.py` | Builds full 40-quarter dataset with disk price cache |
+| 04 | `step04_wrds_pull.py` | WRDS/Compustat pull — US + European quarterly TTM fundamentals (2015–2025) |
+| 05 | `step05_extend_2015.py` | Builds full 40-quarter dataset with disk price cache; outputs `stock_returns_10year.csv` |
 
 **Phase 2 — Analysis** _(all read from `stock_returns_10year.csv`)_
 
