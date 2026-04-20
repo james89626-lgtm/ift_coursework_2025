@@ -51,9 +51,6 @@ poetry run python ../coursework_two/scripts/step11_factor_attribution.py
 
 | Step | Script | What it does | Output |
 |---|---|---|---|
-| 01 | `step01_portfolio_returns.py` | Initial 12-quarter returns from PostgreSQL + yfinance | `stock_returns.csv` _(intermediate)_ |
-| 02 | `step02_add_momentum.py` ⚠️ **DEPRECATED** | Superseded by step04+step05 — kept for reference only | — |
-| 03 | `step03_extend_2022.py` | Extend to Dec 2021, adds 2022 bear market | `stock_returns_extended.csv` _(intermediate)_ |
 | 04 | `step04_wrds_pull.py` _(needs WRDS credentials)_ | Pull quarterly TTM fundamentals from WRDS (`comp.g_fundq`), 45-day lag, upsert all 40 dates | PostgreSQL `factor_values` |
 | 05 | `step05_extend_2015.py` | Extend to Dec 2015 — builds the primary 40-quarter dataset | `stock_returns_10year.csv` |
 
