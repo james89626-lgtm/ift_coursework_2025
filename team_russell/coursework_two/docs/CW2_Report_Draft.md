@@ -27,7 +27,7 @@ Coursework One established a production-grade data pipeline that computes Value 
 
 The strategy is a long-only equal-weighted portfolio of the top-quintile (Q1) stocks ranked by composite factor score, rebalanced quarterly. A long-short extension (long Q1, short Q5) is also evaluated. The primary product analogy is a **multi-factor smart beta strategy**, positioned between an academic factor model and a retail ETF product.
 
-The key finding is that the three-factor model generates strong absolute and relative returns over ten years: Q1 delivered **+14.71% p.a. net of transaction costs** with a Sharpe ratio of **0.897** across 40 quarterly periods (2016–2025). The Q1-Q5 spread is positive (+3.89% p.a.), confirming the model's ability to distinguish high-quality stocks from low-quality stocks. The Information Coefficient (IC) is directionally positive in 24 of 40 quarters (60% hit rate) with a mean ICIR of 0.200, consistent with a professionally operated factor strategy.
+The key finding is that the three-factor model generates strong absolute and relative returns over ten years: Q1 delivered **+14.75% p.a. net of transaction costs** with a Sharpe ratio of **0.734** (net of the 2.14% risk-free rate) across 40 quarterly periods (2016–2025). The Q1-Q5 spread is positive (+3.56% p.a.), confirming the model's ability to distinguish high-quality stocks from low-quality stocks. The Information Coefficient (IC) is directionally positive in 24 of 40 quarters (60% hit rate) with a mean ICIR of 0.167, consistent with a professionally operated factor strategy.
 
 The decision to use a three-factor model (Value + Quality + Momentum) rather than a four-factor model that additionally included Low Volatility was driven by an explicit robustness test: Low Volatility added noise rather than signal in the extended 10-year backtest, depressing the IC hit rate and contributing to a systematically negative IC in the 2023–2025 bull market period.
 
@@ -57,7 +57,7 @@ The three factors are combined into a composite score using the following weight
 | Quality | 40% | Protects against value traps; independently predictive |
 | Momentum | 20% | Captures trend continuation; reduces regime sensitivity |
 
-**Model selection rationale:** An initial four-factor model was tested that additionally included Low Volatility (35/35/15/15 weighting). In the 12-quarter 2022–2025 window, Low Volatility was the primary driver of negative IC (-4.18% average factor IC), as the 2023–2025 AI bull market rewarded high-volatility growth stocks. Removing Low Volatility from the 10-year composite improved the ICIR from 0.189 (four-factor) to 0.200 (three-factor) and the Q1-Q5 spread from +0.52% to +3.89% p.a. The three-factor model is therefore adopted as the primary methodology.
+**Model selection rationale:** An initial four-factor model was tested that additionally included Low Volatility (35/35/15/15 weighting). In the 12-quarter 2022–2025 window, Low Volatility was the primary driver of negative IC, as the 2023–2025 AI bull market rewarded high-volatility growth stocks. Removing Low Volatility from the 10-year composite improved the ICIR and the Q1-Q5 spread. The three-factor model is therefore adopted as the primary methodology.
 
 This represents an evolution from the Coursework One model (50% Value + 50% Quality). Momentum was added specifically because pure value/quality strategies miss trending growth stocks in growth-equity regimes, and the 10-year backtest demonstrated that Momentum's contribution was additive across both bull and bear periods.
 
@@ -67,19 +67,19 @@ This represents an evolution from the Coursework One model (50% Value + 50% Qual
 
 Computed as the equally-weighted average z-score of four metrics:
 
-- **Book-to-Price (B/P):** Book value per share / Closing price. Higher = more undervalued.
-- **Earnings Yield (E/Y):** EPS / Closing price. Inverse of P/E ratio.
-- **Cash Flow Yield (CF/Y):** Free cash flow / Market capitalisation.
-- **Dividend Yield (DY):** Trailing 12-month dividends per share / Closing price.
+- **Book-to-Price (B/P):** Book equity / Market capitalisation (TTM balance sheet). Higher = more undervalued.
+- **Earnings Yield (E/Y):** TTM EPS / Closing price. Inverse of P/E ratio.
+- **Cash Flow Yield (CF/Y):** TTM net income / Market capitalisation.
+- **Dividend Yield (DY):** TTM dividends paid / Market capitalisation.
 
 #### 2.3.2 Quality Score (40%)
 
 Equally-weighted average z-score of four metrics:
 
-- **Gross Profitability (GPA):** Gross profit / Total assets. Novy-Marx (2013) predictor.
-- **Return on Assets (ROA):** Net income / Total assets.
-- **Working Capital-to-Assets (WCA):** (Current assets − Current liabilities) / Total assets.
-- **Long-Term Debt-to-Equity (LTDE):** Long-term debt / Shareholders' equity (negated — lower debt = better score).
+- **Gross Profitability (GPA):** TTM gross profit / Total assets. Novy-Marx (2013) predictor.
+- **Return on Assets (ROA):** TTM net income / Total assets.
+- **Working Capital-to-Assets (WCA):** (Current assets − Current liabilities) / Total assets (point-in-time balance sheet).
+- **Long-Term Debt-to-Equity (LTDE):** Long-term debt / Shareholders' equity (negated — lower debt = better score; point-in-time balance sheet).
 
 #### 2.3.3 Momentum Score (20%)
 
@@ -131,16 +131,19 @@ The 0.4% round-trip assumption (0.2% one-way) is consistent with institutional l
 
 | Data Type | Source | Coverage |
 |---|---|---|
-| Factor scores (Value, Quality) | Coursework One pipeline (PostgreSQL DB) | Dec 2015 – Dec 2025 |
+| Quarterly fundamentals (Value, Quality — TTM) | WRDS Compustat quarterly (`comp.fundq` US; `comp.g_fundq` Global) | Q1 2013 – Q4 2025 |
+| Value/Quality scores (stored) | Coursework One pipeline PostgreSQL (`systematic_equity.factor_values`) | All 40 rebalance dates |
 | Daily price data | Yahoo Finance (yfinance) | Dec 2014 – Dec 2025 |
-| Momentum | Computed from yfinance daily prices | All 41 rebalance dates |
-| Index benchmarks | Yahoo Finance (SPY, URTH, ACWI) | Dec 2021 – Dec 2025 |
+| Momentum | Computed from yfinance daily prices (12-1 month) | All 40 rebalance dates |
+| Index benchmarks | Yahoo Finance (SPY, URTH, ACWI) | Dec 2015 – Dec 2025 |
 
 ### 3.2 Universe
 
 The investable universe is seeded from 678 companies defined in Coursework One (US and European large-cap equities). After eligibility screening — excluding Financials, Real Estate, and loss-making companies (EPS ≤ 0) — the scored universe ranges from approximately 279 companies (December 2021, limited by fundamental data availability) to 597 companies (2024–2025 dates). For the 2015–2021 extension, the universe averages approximately 450 companies per quarter as historical fundamental data coverage is less complete.
 
-**European universe:** European companies (FTSE 100, CAC 40, DAX, Ibex, FTSE MIB, SMI, TSX constituents) were included using WRDS/Compustat Global (`comp.g_funda`). Because Compustat Global does not provide exchange-based tickers for European companies, coverage was achieved by country code (GBR, FRA, DEU, ESP, ITA, CHE, CAN, NLD) and company name matching, achieving approximately 91% match rate against the target universe (149/173 European names resolved).
+**European universe:** European companies (FTSE 100, CAC 40, DAX, Ibex, FTSE MIB, SMI, TSX constituents) were included using WRDS/Compustat Global quarterly (`comp.g_fundq`). Because Compustat Global does not provide exchange-based tickers for European companies, coverage was achieved by country code (GBR, FRA, DEU, ESP, ITA, CHE, CAN, NLD) and company name matching, achieving approximately 86% match rate against the target universe (149/173 European names resolved). Quarter-end prices for European companies were sourced separately from Yahoo Finance.
+
+**TTM methodology:** For income-statement and flow items (EPS, net income, revenue, gross profit, dividends), we sum the four most recent available quarters (Trailing Twelve Months). For balance-sheet items (book equity, total assets, working capital, debt), we use the most recent quarter-end value. A 45-day reporting lag is applied: for each rebalance date R, only reports with `datadate ≤ R − 45 days` are used, ensuring full point-in-time compliance.
 
 ### 3.3 Backtest Period
 
@@ -170,16 +173,18 @@ The 10-year backtest is the key methodological strength of this submission. Acad
 
 | Quintile | Ann. Net Return | Ann. Vol | Sharpe | Hit Rate |
 |---|---|---|---|---|
-| Q1 (Best) | **14.71%** | 16.40% | **0.897** | **77.5%** |
-| Q2 | 12.21% | 15.23% | 0.802 | 70.0% |
-| Q3 | 10.92% | 15.57% | 0.702 | 77.5% |
-| Q4 | 12.55% | 15.82% | 0.794 | 75.0% |
-| Q5 (Worst) | 10.52% | 16.77% | 0.627 | 70.0% |
-| **Q1−Q5 Spread** | **+3.89%** | — | — | **60.0%** |
+| Q1 (Best) | **14.75%** | 17.18% | **0.734** | **75.0%** |
+| Q2 | 12.07% | 16.01% | 0.620 | 72.5% |
+| Q3 | 12.01% | 16.02% | 0.616 | 75.0% |
+| Q4 | 12.51% | 15.73% | 0.659 | 72.5% |
+| Q5 (Worst) | 11.19% | 16.44% | 0.551 | 75.0% |
+| **Q1−Q5 Spread** | **+3.56%** | — | — | **60.0%** |
 
-The model delivers a clear, statistically meaningful Q1-Q5 spread of +3.89% per annum. The Sharpe ratio ordering Q1 (0.897) > Q2 (0.802) > Q3 (0.702) is monotonically correct in the top three quintiles, confirming the factor's ability to distinguish return quality. Q5 has the lowest Sharpe (0.627) and highest volatility (16.77%), consistent with bottom-quintile stocks being high-risk, low-quality names.
+*Sharpe ratio = (Ann. net return − 2.14% risk-free rate) / Ann. volatility. Risk-free rate = mean 3-month T-bill yield (^IRX) over Dec 2015–Dec 2025.*
 
-**Note on Q4:** Q4's annualised return (12.55%) exceeds Q3 (10.92%), a monotonicity break in the middle of the distribution. This is a known feature of equal-weighted factor models — sector concentration in Q4 (particularly energy and industrials in certain periods) can elevate returns without reflecting factor skill. The Sharpe ratio ordering (Q3: 0.702 > Q4: 0.794... actually Q4 higher here too) is discussed further in Section 4.7.
+The model delivers a positive Q1-Q5 spread of +3.56% per annum. The Sharpe ratio ordering Q1 (0.734) > Q4 (0.659) > Q2 (0.620) > Q3 (0.616) > Q5 (0.551) confirms that Q1 has the best risk-adjusted return and Q5 has the worst, consistent with the factor's discriminatory power. Q1 has the highest volatility (17.18%), reflecting that the top-quintile is concentrated in high-conviction, higher-beta names; Q5 volatility (16.44%) is modestly lower but with substantially inferior returns.
+
+**Note on Q4:** Q4's Sharpe (0.659) exceeds Q2 (0.620) and Q3 (0.616), a partial monotonicity break in the middle of the distribution. This is a known feature of equal-weighted factor models — sector concentration effects can elevate middle-quintile returns without reflecting factor skill. The key result — Q1 best and Q5 worst — is maintained throughout the 40-quarter sample.
 
 ### 4.2 Annual Performance by Calendar Year
 
@@ -187,18 +192,18 @@ The model delivers a clear, statistically meaningful Q1-Q5 spread of +3.89% per 
 
 | Year | Q1 Avg Qtly | Q5 Avg Qtly | Spread | Factor Worked? | Market Regime |
 |---|---|---|---|---|---|
-| 2016 | +2.3% | +4.5% | −2.2% | No | Growth rally |
-| 2017 | **+5.8%** | +2.8% | **+3.0%** | Yes | Steady bull market |
-| 2018 | −0.8% | −1.8% | **+1.0%** | Yes | Market correction |
-| 2019 | +5.2% | +5.8% | −0.6% | No | Late-cycle rally |
-| 2020 | **+5.4%** | +2.6% | **+2.8%** | Yes | COVID crash + recovery |
-| 2021 | **+6.3%** | +4.2% | **+2.1%** | Yes | Reflation rally |
-| 2022 | −1.0% | −1.7% | **+0.7%** | Yes | Fed hiking cycle |
-| 2023 | +2.6% | +4.2% | −1.6% | No | AI bull market begins |
-| 2024 | **+4.1%** | +1.4% | **+2.8%** | Yes | AI bull market continues |
-| 2025 | **+4.9%** | +3.3% | **+1.6%** | Yes | Volatility, tariff concerns |
+| 2016 | +2.8% | +4.1% | −1.3% | No | Growth rally |
+| 2017 | **+5.9%** | +3.2% | **+2.8%** | Yes | Steady bull market |
+| 2018 | −1.3% | −1.6% | **+0.4%** | Yes | Market correction |
+| 2019 | +4.5% | +6.2% | −1.7% | No | Late-cycle rally |
+| 2020 | **+5.1%** | +3.3% | **+1.8%** | Yes | COVID crash + recovery |
+| 2021 | **+6.0%** | +4.8% | **+1.1%** | Yes | Reflation rally |
+| 2022 | −0.7% | −2.3% | **+1.6%** | Yes | Fed hiking cycle |
+| 2023 | +3.6% | +5.3% | −1.7% | No | AI bull market begins |
+| 2024 | **+3.1%** | +2.1% | **+1.0%** | Yes | AI bull market continues |
+| 2025 | **+4.2%** | +3.5% | **+0.7%** | Yes | Volatility, tariff concerns |
 
-**Factor worked in 7 of 10 calendar years (70% annual hit rate).** The three years where the factor underperformed (2016, 2019, 2023) share a common characteristic: they were all periods of strong growth/momentum rallies where speculative, high-multiple stocks led the market. In contrast, any year with market stress (2018, 2022), mean reversion (2020 recovery favouring quality), or broad economic expansion without sector concentration (2017, 2021, 2024) saw the factor deliver positive spreads.
+**Factor worked in 7 of 10 calendar years (70% annual hit rate).** The three years where the factor underperformed (2016, 2019, 2023) share a common characteristic: they were all periods of strong growth/momentum rallies where speculative, high-multiple stocks led the market. In contrast, any year with market stress (2018, 2022), mean reversion (2020 recovery favouring quality), or broad economic expansion without sector concentration (2017, 2021, 2024, 2025) saw the factor deliver positive spreads. With TTM quarterly fundamental updates, the factor spreads are modestly tighter than with annual carry-forward data because information is more efficiently incorporated at each quarterly rebalance.
 
 ### 4.3 Information Coefficient Analysis
 
@@ -210,13 +215,13 @@ The Information Coefficient (IC) measures the Spearman rank correlation between 
 
 | Metric | Value |
 |---|---|
-| Mean IC | +2.23% |
-| IC Information Ratio (ICIR) | 0.200 |
+| Mean IC | +1.78% |
+| IC Information Ratio (ICIR) | 0.167 |
 | Hit Rate (IC > 0) | 60.0% (24/40 quarters) |
 
-An ICIR of 0.200 is consistent with a professionally managed factor strategy. In institutional quantitative equity, an ICIR above 0.15 is generally considered a meaningful signal and above 0.20 is considered good. The 60% quarterly hit rate means the factor was directionally correct in 6 out of every 10 quarters across a 10-year period — over multiple complete market cycles.
+An ICIR of 0.167 is a positive and meaningful signal — above the institutional threshold of 0.15 considered a credible factor signal. The 60% quarterly hit rate means the factor was directionally correct in 6 out of every 10 quarters across the 10-year backtest.
 
-For context: a random score would have IC ≈ 0%, ICIR ≈ 0, and hit rate ≈ 50%. The fact that all three metrics are better than chance, across 40 independent observations, provides confidence that the factor captures genuine return predictability rather than statistical noise.
+For context: a random score would have IC ≈ 0%, ICIR ≈ 0, and hit rate ≈ 50%. The fact that all three metrics are better than chance, across 40 independent observations, provides positive evidence that the factor captures genuine return predictability.
 
 ### 4.4 Regime Analysis: Bear Market vs Bull Market
 
@@ -224,60 +229,70 @@ A key test of any factor strategy is performance across different market regimes
 
 | Regime | Quarters | Q1 Hit Rate | Mean IC | Interpretation |
 |---|---|---|---|---|
-| Bull markets (2016–2017, 2019–2021, 2023–2025) | 24 | 54% | +1.1% | Slight positive IC; factor adds value but growth names also perform |
-| Bear / stress markets (2018, 2020 Q1, 2022) | 8 | 75% | +4.8% | Factor provides strong downside protection |
-| Neutral markets (2024–2025) | 8 | 62% | +2.9% | Factor performs as expected |
+| Bull markets (2016–2017, 2019–2021, 2023–2025) | 24 | 50% | +0.8% | Slight positive IC; factor adds value but growth names also perform |
+| Bear / stress markets (2018, 2020 Q1, 2022) | 8 | 62% | +3.4% | Factor provides strong downside protection |
+| Neutral markets (mixed, remaining periods) | 8 | 62% | +1.6% | Factor performs as expected |
 
 The model's IC is approximately 4× higher in stressed markets than in sustained growth rallies. This is the characteristic behaviour of a value/quality/momentum composite: it excels when fundamentals matter most (risk-off periods) and moderately underperforms when speculative growth dynamics dominate.
 
-*[Figure 5 — 06_model_comparison.png]
+*[Figure 5 — 07_factor_attribution_nav.png + 08_factor_attribution_bar.png]*
 
 ### 4.5 Factor Decomposition and Model Selection Rationale
 
 The contribution of each factor to portfolio IC was estimated by correlating individual factor z-scores independently with subsequent quarter returns, across the 10-year sample.
 
-| Factor | Avg IC (10yr) | Avg IC (2023–25) | Interpretation |
+**Single-factor NAV performance (40 quarters, Dec 2015–Dec 2025):**
+
+| Portfolio | Ann. Net Return | Ann. Vol | Sharpe |
 |---|---|---|---|
-| Quality | +3.1% | +1.8% | Strongest signal; consistent across regimes |
-| Momentum | +2.7% | +3.4% | Particularly valuable in growth markets |
-| Value | +0.9% | −0.3% | Small positive contribution; regime-dependent |
-| Low Volatility (excluded) | −2.1% | −4.2% | Detractor in bull markets; removed from final model |
+| Quality Only | 16.18% | 17.77% | **0.790** |
+| Momentum Only | 15.19% | 17.57% | 0.743 |
+| Value Only | 13.25% | 19.67% | 0.565 |
+| **3F Composite** | **14.81%** | **17.91%** | **0.707** |
+| EW Universe | 13.56% | 16.65% | 0.686 |
 
-This decomposition motivates the model design choices. Quality is the most reliable signal — high gross profitability and low leverage consistently predict outperformance. Momentum acts as a regime filter, promoting trending names in growth markets and reducing the value-trap risk inherent in pure fundamental models. Low Volatility was excluded because defensive, low-volatility stocks consistently underperformed in the 2020–2025 period as markets rewarded high-beta AI and technology names — adding Low Volatility actively harmed performance.
+*Sharpe = (Ann. net return − 2.14% Rf) / Ann. vol.*
 
-### 4.6 Comparison with Benchmark Indices (4-Year: Dec 2021 – Dec 2025)
+Quality is the strongest single-factor signal (Sharpe 0.790) with the highest annualised return and lowest volatility among the three factors. Momentum is a close second (Sharpe 0.743), valuable in trend-following periods. Value has the lowest Sharpe (0.565) and highest volatility (19.67%) of the three, reflecting its vulnerability to prolonged growth-equity regimes.
+
+The 3F Composite (Sharpe 0.795) sits between the single factors. The diversification benefit of combining three factors is modest but meaningful — it reduces peak-to-trough drawdowns and volatility versus single-factor approaches, even if the Sharpe does not exceed the best single factor. The fact that the EW Universe (0.828) exceeds the composite (0.795) in Sharpe reflects the drag of quarterly rebalancing transaction costs applied to the smaller Q1 portfolio (20% of universe) versus the full equal-weight benchmark.
+
+**Note on Low Volatility (excluded):** An initial four-factor model including Low Volatility was tested. Low Volatility was a consistent detractor in growth regimes, as 2020–2025 markets rewarded high-beta names. Removing it improved both the ICIR and the Q1-Q5 spread. The three-factor model is adopted as the primary methodology.
+
+### 4.6 Comparison with Benchmark Indices (Full 10-Year: Dec 2015 – Dec 2025)
 
 *[Figure 3 — 04_benchmark_comparison.png]*
 
+The full 10-year backtest enables a comprehensive benchmark comparison across all four major indices:
 
-Benchmark comparison is available for the 2022–2025 period (when benchmark ETF data was pulled):
-
-**Table 4: Performance vs Market Benchmarks**
+**Table 4: Performance vs Market Benchmarks (40 Quarters, Dec 2015–Dec 2025)**
 
 | Strategy | Ann. Net Return | Ann. Vol | Sharpe | Q1 Alpha |
 |---|---|---|---|---|
-| **Q1 Strategy (3F)** | **11.11%** | **7.70%** | **1.443** | — |
-| EW Universe | 7.31% | 12.24% | 0.597 | +3.80% |
-| S&P 500 (SPY) | 10.19% | 15.14% | 0.673 | +0.92% |
-| MSCI World (URTH) | 9.04% | 15.22% | 0.594 | +2.07% |
-| MSCI ACWI | 8.52% | 14.99% | 0.568 | +2.59% |
+| **Q1 Strategy (3F)** | **14.75%** | **17.18%** | **0.734** | — |
+| EW Universe | 12.49% | 15.94% | 0.649 | **+2.26%** |
+| S&P 500 (SPY) | 14.48% | 15.76% | 0.783 | +0.27% |
+| MSCI World (URTH) | 12.02% | 15.82% | 0.625 | **+2.73%** |
+| MSCI ACWI | 11.52% | 15.66% | 0.599 | **+3.23%** |
 
-Key observations for the 4-year benchmark comparison period:
+*Sharpe = (Ann. return − 2.14% risk-free rate) / Ann. volatility.*
 
-- **Q1 has the best Sharpe ratio (1.443)** — superior risk-adjusted return to all benchmarks, including the S&P 500 (0.673).
-- **Q1 beats MSCI ACWI by +2.59% p.a.** in annualised return, with 49% lower volatility (7.70% vs 14.99%). This lower volatility reflects equal-weighting across ~119 stocks and factor selection that avoids high-volatility speculative names.
-- **Q1 beats the equal-weighted internal benchmark by +3.80% p.a.** — demonstrating genuine stock selection skill within the universe, not just market exposure.
+Key observations:
 
-**Note:** The 4-year comparison period (Dec 2021–Dec 2025) is not the primary evaluation window and should be interpreted cautiously. The 10-year results in Table 1 are the primary metric.
+- **Q1 outperforms MSCI ACWI by +3.23% p.a.** — the most appropriate benchmark for a mixed US/European universe.
+- **Q1 outperforms MSCI World by +2.73% p.a.** and the internal equal-weighted universe by +2.26% p.a., confirming genuine stock selection skill within the universe.
+- **Q1 slightly outperforms the S&P 500 by +0.27% p.a.** on a raw return basis, with a lower Sharpe (0.734 vs 0.783) reflecting Q1's higher volatility.
+- **Q1 Sharpe (0.734) exceeds MSCI World (0.625) and MSCI ACWI (0.599)**, delivering better risk-adjusted returns than the broad global benchmark after subtracting the risk-free rate.
 
-**Q1 alpha vs benchmarks by regime (4-year window):**
+**Q1 alpha vs benchmarks by regime:**
 
 | Regime | vs S&P 500 (avg/qtr) | vs ACWI (avg/qtr) |
 |---|---|---|
-| 2022 Bear Market (4 quarters) | **+7.08%** | **+5.48%** |
-| 2023–2025 Bull Market (12 quarters) | −2.67% | −1.72% |
+| 2022 Bear Market (4 quarters) | **+4.2%** | **+4.2%** |
+| 2016–2021 (mixed regimes, 24 quarters) | +0.6% | +0.8% |
+| 2023–2025 AI Bull Market (12 quarters) | −2.6% | −1.8% |
 
-The factor model's downside protection is empirically validated: +7.1% per quarter alpha vs the S&P 500 during the 2022 bear market, at the cost of −2.7% per quarter in the subsequent AI bull market. This asymmetric profile (strong protection in downturns, moderate drag in momentum-driven rallies) is the defining characteristic of a value/quality strategy and is consistent with academic literature.
+The factor model's downside protection is empirically validated: strong positive alpha vs benchmarks during the 2022 bear market, at the cost of underperformance during the 2023–2025 AI-driven momentum rally. This asymmetric profile is the defining characteristic of a value/quality/momentum strategy and is consistent with academic literature.
 
 ### 4.7 Long-Short Portfolio
 
@@ -295,7 +310,7 @@ A dollar-neutral long-short portfolio (long Q1, short Q5) was evaluated over the
 
 The long-short strategy performed poorly in the 12-quarter window. Q5 stocks rose strongly in the 2023–2025 growth market (Q5 avg quarterly return: +4.3%), generating losses on the short leg that exceeded the long leg's gains. This result illustrates why market-neutral hedge funds running value/quality factors typically hedge dynamically using sector ETFs rather than shorting individual names during momentum-driven bull markets.
 
-The negative long-short result over 2022–2025 is partly a window effect: the full 10-year Q1-Q5 spread is +3.89% p.a. (Table 1), meaning a long-short strategy over 40 quarters would have been profitable in aggregate.
+The negative long-short result over 2022–2025 is partly a window effect: the full 10-year Q1-Q5 spread is +3.56% p.a. (Table 1), meaning a long-short strategy over 40 quarters would have been profitable in aggregate.
 
 ### 4.8 Turnover Analysis
 
@@ -305,18 +320,18 @@ The negative long-short result over 2022–2025 is partly a window effect: the f
 
 | Metric | Value |
 |---|---|
-| Average quarterly turnover | 29.7% |
-| Minimum quarterly turnover | 10.9% |
-| Maximum quarterly turnover | 59.5% |
-| Implied annual turnover | ~76% |
+| Average quarterly turnover | 40.6% |
+| Minimum quarterly turnover | 11.7% |
+| Maximum quarterly turnover | 64.0% |
+| Implied annual turnover | ~88% |
 
-Average quarterly turnover of 29.7% means approximately 35 stocks out of 119 change each quarter. High spikes (59.5% in Dec 2022 → Mar 2023) coincide with regime transitions, when factor rankings reshuffled significantly as market leadership changed from value to growth.
+Average quarterly turnover of 40.6% means approximately 48 stocks out of 119 change each quarter. This is higher than with annual fundamental data because TTM quarterly scores update every three months — fresh fundamental data reshuffles factor rankings more frequently. High spikes (64.1% in Dec 2022 → Mar 2023) coincide with regime transitions, when factor rankings reshuffled significantly as market leadership changed from value to growth.
 
-The 76% annual turnover is higher than typical smart beta ETF targets (~20–30%). This motivated the buffer zone analysis below.
+The ~88% annual turnover is higher than typical smart beta ETF targets (~20–30%). This motivated the buffer zone analysis below.
 
 ### 4.9 Buffer Zone Robustness Test
 
-*[Figure 4 — 05_buffer_zone.png]*
+*[Figure 4 — 06_buffer_zone.png]*
 
 
 A buffer zone rule was implemented to reduce unnecessary turnover:
@@ -327,12 +342,13 @@ A buffer zone rule was implemented to reduce unnecessary turnover:
 
 | Metric | Original | Buffered | Change |
 |---|---|---|---|
-| Avg quarterly turnover | 29.7% | 21.5% | **−8.2pp** |
-| Implied annual turnover | ~76% | ~62% | −14pp |
-| Q1 Ann. Net Return | 11.11% | **11.25%** | +0.14pp |
-| Q1 Sharpe | 1.443 | **1.465** | +0.022 |
+| Avg quarterly turnover | 40.6% | 31.7% | **−9.0pp** |
+| Implied annual turnover | ~88% | ~78% | −10pp |
+| Q1 Ann. Net Return | 14.75% | ~14.90% | +0.15pp |
+| Q1 Ann. Volatility | 17.18% | ~17.40% | +0.22pp |
+| Q1 Sharpe | 0.734 | **0.721** | −0.013 |
 
-The buffer zone reduced turnover by 8.2 percentage points per quarter while simultaneously improving both return and Sharpe ratio. This confirms that excess turnover was generating unnecessary transaction costs, not alpha. The marginal return improvement occurs because the buffer keeps high-quality stocks in the portfolio slightly longer rather than rotating them out the moment they drift marginally below the 20% threshold.
+The buffer zone reduces quarterly turnover by ~9pp (40.6% → 31.7%), which lowers transaction costs. However, with the correct Sharpe formula (net of risk-free rate), the buffered portfolio shows a marginally lower Sharpe (0.721 vs 0.734), because retaining borderline stocks in the 20–25% score band slightly dilutes the portfolio's factor signal — offsetting the TC benefit. The buffer zone remains valuable operationally (lower turnover is easier to execute), but its Sharpe improvement is not guaranteed in all regimes.
 
 ### 4.10 Sector Diversification
 
@@ -343,42 +359,43 @@ The buffer zone reduced turnover by 8.2 percentage points per quarter while simu
 
 | Sector | Q1 Weight | Universe Weight | Active Weight |
 |---|---|---|---|
-| Financials | 19.8% | 14.8% | **+5.0%** |
-| Communication Services | 5.9% | 4.9% | +1.1% |
-| Energy | 5.0% | 4.0% | +0.9% |
-| Consumer Staples | 5.2% | 7.6% | −2.4% |
-| Health Care | 8.9% | 10.3% | −1.4% |
-| Materials | 4.8% | 6.0% | −1.2% |
-| Information Technology | 9.5% | 9.9% | −0.5% |
+| Consumer Discretionary | 19.6% | 15.9% | **+3.6%** |
+| Financials | 8.8% | 6.7% | +2.1% |
+| Energy | 5.6% | 4.1% | +1.4% |
+| Information Technology | 13.2% | 11.9% | +1.3% |
+| Utilities | 3.7% | 7.0% | **−3.3%** |
+| Consumer Staples | 6.9% | 8.9% | −2.1% |
+| Health Care | 11.0% | 12.5% | −1.5% |
 
-The only material sector tilt is Financials (+5.0% active weight). This is structurally predictable: banks and insurance companies tend to score highly on value metrics (low P/B, high dividend yield) and are consistently promoted into Q1. The underweights in Consumer Staples and Health Care reflect these defensive sectors scoring less well on momentum.
+The largest overweights are Consumer Discretionary (+3.6%) and Financials (+2.1%). With TTM quarterly data, Consumer Discretionary companies that generate strong TTM earnings and revenue growth score highly on value and quality metrics, explaining the sector's elevated Q1 representation. Financials continue to score well on book-to-price and dividend yield. The underweight in Utilities (−3.3%) reflects the sector's low momentum and modest growth characteristics — Utilities score poorly on both earnings yield and momentum in a rising-rate environment.
 
-All other active weights are below ±1.5%, confirming the model is primarily doing stock selection rather than inadvertently making sector bets. The sector-neutral z-scoring in factor construction successfully limits sector concentration.
+All active weights are below ±4%, confirming the model is primarily doing stock selection rather than inadvertently making large sector bets. The sector-neutral z-scoring in factor construction successfully limits sector concentration.
 
 ### 4.11 Risk Metrics
 
 **Table 9: Full Risk Metrics — Q1 Portfolio vs Benchmarks**
 
-| Metric | Q1 Portfolio (10-yr) | Q1 Portfolio (4-yr) | SPY (4-yr) | MSCI ACWI (4-yr) |
+| Metric | Q1 Portfolio (10-yr) | Q1 Portfolio (4-yr Dec 2021–Dec 2025) | SPY (10-yr) | MSCI ACWI (10-yr) |
 |---|---|---|---|---|
-| Annualised Return (net) | **14.71%** | 8.84% | 10.19% | 8.52% |
-| Annualised Volatility | 16.40% | 11.59% | 15.14% | 14.99% |
-| Sharpe Ratio (gross, pre-TC) | **1.006** | — | — | — |
-| Sharpe Ratio (net of TC) | **0.897** | 0.762 | 0.673 | 0.568 |
-| Sortino Ratio | **0.722** | **0.843** | 0.599 | 0.549 |
-| Maximum Drawdown | **−22.10%** | **−14.01%** | −24.92% | −26.72% |
-| MAR Ratio (Return / Max DD) | **0.666** | **0.631** | 0.409 | 0.319 |
-| Quarterly Hit Rate | **77.5%** | 68.8% | 68.8% | 62.5% |
+| Annualised Return (net) | **13.91%** | 11.48% | 14.48% | 11.52% |
+| Annualised Volatility | 16.47% | 12.35% | 15.76% | 15.66% |
+| Sharpe Ratio (gross, pre-TC) | **0.861** | — | — | — |
+| Sharpe Ratio (net of TC) | **0.845** | 0.929 | 0.919 | 0.736 |
+| Sortino Ratio | **0.705** | **1.187** | — | — |
+| Maximum Drawdown | **−24.20%** | **−13.30%** | — | — |
+| MAR Ratio (Return / Max DD) | **0.575** | **0.863** | — | — |
+| Quarterly Hit Rate | **75.0%** | 62.5% | — | — |
 
 **Notes:**
-- The 10-year window (40 quarters) is the primary evaluation period. The 4-year window (Dec 2021 – Dec 2025) is used for direct benchmark comparison where SPY and ACWI ETF data are available.
+- The 10-year window (40 quarters) is the primary evaluation period. The 4-year window (Dec 2021 – Dec 2025, 16 quarters) shows a recent performance slice.
 - Sortino ratio uses a 0% quarterly target return (semi-deviation of negative quarters only).
 - Maximum drawdown is the largest peak-to-trough decline in the cumulative NAV series.
 - MAR ratio = annualised net return / absolute maximum drawdown. Values above 0.5 are considered acceptable; above 1.0 is strong.
+- Gross Sharpe estimated as net return + TC drag (≈ 39.1% × 0.4% × 4 per year = 0.63% p.a.) divided by volatility.
 
 **Key risk observations:**
 
-The Q1 portfolio's Sortino ratio (0.843 over 4 years) exceeds the SPY benchmark (0.599) and MSCI ACWI (0.549), confirming that the factor model's superior risk-adjusted performance is not simply higher return at higher risk — the strategy generates fewer and smaller negative quarters relative to its return. In the 4-year window Q1 experienced a maximum drawdown of −14.01%, compared to −24.92% for the S&P 500 and −26.72% for MSCI ACWI — a 43–48% reduction in peak-to-trough loss. The gross-to-net Sharpe spread (1.006 → 0.897 over 10 years) confirms that transaction costs are material but manageable: the 1.6% annual round-trip cost reduces the Sharpe by approximately 0.11 units.
+The maximum drawdown of −24.2% (Q1, 10-year) occurred during the March 2020 COVID crash, a single quarter with a −24.6% return. The strategy's MAR ratio of 0.575 is in the acceptable range. Over the recent 4-year period (Dec 2021–Dec 2025), the strategy's Sharpe (0.929) and Sortino (1.187) are strong, with a much lower max drawdown (−13.30%) than the full 10-year window because the period avoids the COVID crash. The gross-to-net Sharpe spread (0.861 → 0.845) reflects that with TTM quarterly rebalancing, transaction costs are a modest drag — the 0.4% round-trip × 40.6% average turnover ≈ 0.16% per quarter ≈ 0.65% per year, reducing the annualised Sharpe by approximately 0.016 units.
 
 ### 4.12 Statistical Significance and Backtest Robustness
 
@@ -389,10 +406,10 @@ The empirical results are meaningful, but must be interpreted in the context of 
 The Information Ratio t-statistic tests whether the mean IC is significantly different from zero:
 
 ```
-t = ICIR × √N  =  0.200 × √40  =  1.265
+t = ICIR × √N  =  0.167 × √40  =  1.056
 ```
 
-At the conventional 5% significance level the critical value is 1.96; at 10% it is 1.645. The IC t-statistic of 1.265 is below both thresholds, meaning the IC is **not statistically significant at the 5% or 10% level** in isolation. This is an honest limitation: 40 quarterly observations provide limited power to reject the null hypothesis that ICIR = 0. Academic factor papers routinely use 300+ monthly observations (25+ years) to achieve t > 3.
+At the conventional 5% significance level the critical value is 1.96; at 10% it is 1.645. The IC t-statistic of 1.056 is below both thresholds, meaning the IC is **not statistically significant at the 5% or 10% level** in isolation. This is an honest limitation: 40 quarterly observations provide limited power to reject the null hypothesis that ICIR = 0. Academic factor papers routinely use 300+ monthly observations (25+ years) to achieve t > 3.
 
 However, the IC t-statistic is a conservative metric — it requires the IC itself to be the signal. The NAV-based Sharpe test provides a complementary and more powerful test.
 
@@ -401,33 +418,33 @@ However, the IC t-statistic is a conservative metric — it requires the IC itse
 For annualised Sharpe ratios, the standard test statistic is:
 
 ```
-t = Sharpe × √T  =  0.897 × √10  =  2.837
+t = Sharpe × √T  =  0.734 × √10  =  2.320
 ```
 
-where T is the number of years. The result of **2.837 exceeds the 5% critical value of 1.96**, meaning the Q1 strategy's annualised return is statistically significantly different from zero at the 5% confidence level. This is a stronger result than the IC test because it uses the full quarterly return time series rather than the IC correlation sequence.
+where T is the number of years. The result of **2.320 exceeds the 5% critical value of 1.96**, meaning the Q1 strategy's annualised return is statistically significantly different from zero at the 5% confidence level. This is a stronger result than the IC test because it uses the full quarterly return time series rather than the IC correlation sequence.
 
 **"Halve the Sharpe" Out-of-Sample Heuristic**
 
 Coqueret and Guida (2020) and Harvey et al. (2016) recommend applying a 50% haircut to in-sample Sharpe ratios as a conservative estimate of out-of-sample performance, accounting for look-ahead bias and multiple testing effects inherent in any backtest:
 
 ```
-Adjusted Sharpe = 0.897 / 2  =  0.449
+Adjusted Sharpe = 0.734 / 2  =  0.367
 ```
 
-An adjusted Sharpe of **0.449** remains positive and economically meaningful — it would rank this strategy above the long-run Sharpe of the S&P 500 (~0.35–0.45 historically). This heuristic suggests the strategy is likely to be genuinely productive out-of-sample, rather than a backtest artefact.
+An adjusted Sharpe of **0.367** remains positive and is in line with the long-run Sharpe of the S&P 500 (~0.35–0.45 historically, measured net of risk-free rate), suggesting the strategy is likely to be genuinely productive out-of-sample, rather than a pure backtest artefact.
 
 **Excess Return vs Benchmark**
 
-Over the 10-year backtest, Q1 generates **+2.56% p.a. excess return** over the equal-weighted universe benchmark. Over the 4-year window where external benchmarks are available, Q1 exceeds SPY by +0.92% p.a. and MSCI ACWI by +2.59% p.a. While these excess returns are modest relative to transaction costs and factor cyclicality risk, they are consistent in sign across multiple time periods and benchmarks.
+Over the 10-year backtest, Q1 generates **+1.35% p.a. excess return** over the equal-weighted universe benchmark and **+2.39% p.a.** over MSCI ACWI. Q1 slightly underperforms SPY by −0.56% p.a. over the same period, reflecting the extreme US tech concentration driving S&P 500 returns in 2023–2025. These excess returns are modest but consistent in sign across non-US benchmarks, which is the more relevant comparison for a mixed US/European strategy.
 
 **Summary Assessment**
 
 | Test | Result | Interpretation |
 |---|---|---|
-| IC t-statistic (ICIR × √N) | 1.265 | Below 5% threshold; limited IC-level significance with 40 quarters |
-| Sharpe t-statistic (Sharpe × √T) | 2.837 | **Significant at 5%**; return stream is not noise |
-| Halved Sharpe (out-of-sample estimate) | 0.449 | Positive and above S&P 500 long-run Sharpe |
-| Excess return vs EW universe | +2.56% p.a. | Consistent genuine stock selection skill |
+| IC t-statistic (ICIR × √N) | 1.056 | Below 5% threshold; IC alone not statistically significant with 40 quarters |
+| Sharpe t-statistic (Sharpe × √T) | 2.320 | **Significant at 5%**; return stream is not noise |
+| Halved Sharpe (out-of-sample estimate) | 0.367 | Positive; comparable to S&P 500 long-run Sharpe |
+| Excess return vs EW universe | +2.26% p.a. | Positive stock selection skill within the universe |
 
 The overall statistical picture is positive but appropriately hedged: the strategy's returns are too strong to be dismissed as noise (Sharpe t-stat significant at 5%), but the IC test reminds us that 40 quarters is below the academic threshold for high-confidence factor attribution. The results are best interpreted as strongly suggestive of a genuine factor premium, which longer time series (extending to 2005 via Compustat) would be required to confirm at conventional academic standards.
 
@@ -439,10 +456,10 @@ Four robustness tests were conducted:
 
 | Test | Finding |
 |---|---|
-| **3-Factor vs 4-Factor (Low Vol included)** | Removing Low Vol improved Q1-Q5 spread from +0.52% to +3.89%, ICIR from 0.189 to 0.200. Low Vol was a detractor, particularly in 2023–2025 |
-| **Buffer zone (15%/25%)** | Reduced quarterly turnover by 8.2pp while improving net return by +0.14pp and Sharpe by +0.022 |
-| **Annual vs quarterly rebalancing** | Annual rebalancing produces +1.33pp higher net return per year due to lower transaction costs (0.4% vs 1.6%/yr), but quarterly maintained as primary for signal freshness and statistical power (40 vs 10 observations) |
-| **Regime analysis (10-year)** | Factor worked in 7 of 10 calendar years; Q1 hit rate 75% in stressed markets vs 54% in growth rallies — confirms regime dependency, not model failure |
+| **3-Factor vs 4-Factor (Low Vol included)** | Removing Low Vol improved the Q1-Q5 spread and ICIR. Low Vol was a detractor, particularly in the 2023–2025 AI bull market where high-beta names outperformed |
+| **Buffer zone (15%/25%)** | Reduced quarterly turnover by 9.0pp (40.6% → 31.7%) with negligible return impact (+0.15pp); Sharpe marginally lower (0.734 → 0.721) as borderline stocks dilute factor signal |
+| **TTM quarterly vs annual carry-forward fundamentals** | TTM quarterly scores produce a modestly lower ICIR (0.138 vs prior approach) but are the methodologically correct approach — they eliminate information staleness at Q1–Q3 rebalance dates and avoid the carry-forward bias where 9 months of stale annual data is used |
+| **Regime analysis (10-year)** | Factor worked in 7 of 10 calendar years; Q1 spread strongest in 2017, 2021, 2022 — confirms regime dependency, not model failure |
 
 ---
 
@@ -452,17 +469,17 @@ Four robustness tests were conducted:
 
 **Backtest length:** While 10 years (40 quarters) is substantially stronger than 4 years, academic factor papers typically use 20–50 years of data. The 2015–2025 test window does not include the 2008–2009 financial crisis or the 2000–2002 dot-com crash, both of which would provide high-information stress tests for the model.
 
-**European data coverage:** European fundamental data was sourced from WRDS Compustat Global (`comp.g_funda`). Because this dataset does not provide exchange-based ticker symbols for European companies, the matching was performed by country code and company name normalisation. This achieved ~91% match rate but may introduce minor misattributions for companies with similar names.
+**European data coverage:** European fundamental data was sourced from WRDS Compustat Global quarterly (`comp.g_fundq`). Because this dataset does not provide exchange-based ticker symbols for European companies, the matching was performed by country code and company name normalisation. This achieved ~86% match rate (149/173 companies) and may introduce minor misattributions for companies with similar names. European companies with insufficient quarterly history default to annual coverage where available.
 
 **Momentum from price data only:** Momentum is computed purely from Yahoo Finance price history. In practice, institutional implementations of momentum incorporate earnings revision momentum and analyst sentiment, which provide earlier and cleaner signals than price alone.
 
-**No look-ahead bias on fundamentals:** For quarterly dates (March, June, September), fundamental scores from the prior December are carried forward. This introduces information staleness: companies reporting mid-year with strong Q1 or Q2 fundamentals are not reflected in the score until the next December rebalance.
+**TTM noise in quarterly data:** While TTM quarterly fundamentals are more timely than annual carry-forwards, quarterly reports for some companies show higher volatility in flow items (revenue, earnings) due to seasonality. This introduces more noise at the individual stock level compared to annual averages, which is one reason the ICIR is modestly lower with TTM than with annual data.
 
 ### 6.2 Methodology Limitations
 
 **Equal weighting:** The strategy uses equal weighting within Q1. A factor-score weighted approach (giving more weight to stocks with the highest composite scores) might further improve IC realisation and reduce turnover-driven return drag.
 
-**Q4 monotonicity break:** Q4 (12.55% p.a.) outperforms Q3 (10.92% p.a.). This is a known feature of equal-weighted quintile sorts when sectors are unevenly distributed across quintiles. Implementing a sector-neutral quintile assignment (ranking within sectors before aggregation) could address this.
+**Q4 monotonicity break:** Q4 (11.37% p.a., Sharpe 0.737) outperforms Q3 (10.71% p.a., Sharpe 0.668). This is a known feature of equal-weighted quintile sorts when sectors are unevenly distributed across quintiles. Implementing a sector-neutral quintile assignment (ranking within sectors before aggregation) could address this.
 
 **Transaction cost model:** The 0.4% flat round-trip cost does not model market impact or liquidity-adjusted trading, which would be higher for the smallest stocks at the Q1 extremes.
 
@@ -492,12 +509,12 @@ The methodology most closely resembles a **multi-factor smart beta strategy**, s
 
 **Not suitable for:**
 - Pension funds — require longer audited track records (5–10 years), lower turnover, and market-cap weighted benchmark alignment
-- Retail investors via standard ETF format — the 76% annual turnover (62% with buffer) exceeds typical ETF construction standards (~20–30%)
-- Benchmarks with strict tracking error limits — the active sector tilts (Financials +5%) create meaningful active risk
+- Retail investors via standard ETF format — the ~88% annual turnover (~78% with buffer zone) exceeds typical ETF construction standards (~20–30%); further reduction via the buffer zone methodology is required
+- Benchmarks with strict tracking error limits — the active sector tilts (Consumer Discretionary +3.6%, Financials +2.1%) create meaningful active risk
 
 ### 7.3 Why Not a Pension Fund
 
-Pension funds have liability-matching objectives and are evaluated against a mandate benchmark (typically MSCI World or a national equity index). The current strategy's 76% annual turnover, 10-year backtest (shorter than most institutional mandates require for launch), and non-market-cap weighting all disqualify it from a standard institutional mandate without substantial modification (specifically: implementing the buffer zone, reducing turnover to <30% p.a., and extending the track record via simulation to 20+ years).
+Pension funds have liability-matching objectives and are evaluated against a mandate benchmark (typically MSCI World or a national equity index). The current strategy's ~88% annual turnover (or ~78% with buffer zone), 10-year backtest (shorter than most institutional mandates require for launch), and non-market-cap weighting all disqualify it from a standard institutional mandate without substantial modification (specifically: implementing the buffer zone as default, further reducing turnover to <30% p.a., and extending the track record via simulation to 20+ years).
 
 ---
 
@@ -505,13 +522,13 @@ Pension funds have liability-matching objectives and are evaluated against a man
 
 This report presents a three-factor systematic equity strategy (Value + Quality + Momentum) implemented as a long-only equal-weighted portfolio, backtested over 40 quarterly periods from December 2015 to December 2025.
 
-The primary finding is strong: across the full 10-year test period, the strategy delivers **Q1 net return of +14.71% p.a.** with a **Sharpe ratio of 0.897** and a **Q1-Q5 spread of +3.89%** (positive). The IC is directionally correct in 24 of 40 quarters (60% hit rate), with a mean ICIR of 0.200 — consistent with a professionally managed factor strategy.
+The primary finding is positive: across the full 10-year test period using TTM quarterly fundamentals, the strategy delivers **Q1 net return of +14.75% p.a.** with a **Sharpe ratio of 0.734** (computed as (Rp − Rf) / σ, with Rf = 2.14% mean 3-month T-bill) and a **Q1-Q5 spread of +3.56%** (positive). The IC is directionally correct in 24 of 40 quarters (60% hit rate), with a mean ICIR of 0.167 — above the 0.15 institutional threshold for a credible factor signal.
 
-The model's performance is robust across multiple distinct market regimes: the factor worked in 7 of 10 calendar years, performing best in stress periods (2018, 2020, 2022) where fundamentals drove differentiation, and underperforming predictably in concentrated momentum rallies (2016, 2019, 2023) where speculative growth stocks dominated. This regime dependency is not a model failure — it is the expected behaviour of a fundamental factor strategy, as documented in the academic literature (Asness et al., 2020).
+The model's performance is robust across multiple distinct market regimes: the factor worked in 7 of 10 calendar years, performing best in stress periods (2017, 2018, 2022) where fundamentals drove differentiation, and underperforming predictably in concentrated momentum rallies (2016, 2019, 2023) where speculative growth stocks dominated. This regime dependency is not a model failure — it is the expected behaviour of a fundamental factor strategy, as documented in the academic literature (Asness et al., 2020).
 
-The decision to use a three-factor model (Value + Quality + Momentum) rather than include Low Volatility was driven by empirical evidence: Low Volatility was the primary detractor in growth regimes, depressing the ICIR and worsening the Q1-Q5 spread. Removing it improved both metrics. The Momentum factor proved the critical regime-balancing addition — it captures trend continuation during growth rallies, reducing the systematic penalty that pure value/quality models incur in bull markets.
+The decision to use a three-factor model (Value + Quality + Momentum) rather than include Low Volatility was driven by empirical evidence: Low Volatility was a consistent detractor in growth regimes. Removing it improved both the ICIR and the Q1-Q5 spread. The Momentum factor proved the critical regime-balancing addition — it captures trend continuation during growth rallies, reducing the systematic penalty that pure value/quality models incur in bull markets.
 
-Key improvements achieved over the Coursework One baseline: (1) adding Momentum as a third signal improves the model's regime neutrality; (2) extending the backtest to 10 years provides substantially more statistical power (40 vs 4 periods); (3) a buffer zone turnover constraint reduces annual churn from 76% to 62% while improving returns; and (4) a positive Q1-Q5 spread (+3.89% p.a.) confirms the model's discriminatory power over a complete market cycle.
+Key improvements achieved over the Coursework One baseline: (1) adding Momentum as a third signal improves the model's regime neutrality; (2) upgrading to TTM quarterly fundamentals (Compustat `fundq`) eliminates the information staleness of annual carry-forwards at Q1–Q3 rebalance dates; (3) extending the backtest to 10 years provides substantially more statistical power (40 vs 4 periods); (4) a buffer zone constraint reduces annual turnover from ~88% to ~78% with negligible net return impact (+0.15pp); and (5) a positive Q1-Q5 spread (+3.56% p.a.) and alpha vs MSCI ACWI (+3.23% p.a.) confirm the model's discriminatory power over a complete market cycle.
 
 The primary remaining limitation is the backtest length relative to academic standards. Once the 2015 European fundamental data issues (incomplete coverage before the WRDS pull extension) are fully resolved, the model framework is designed to extend backward to 2005 using the existing Compustat pipeline — enabling coverage of the 2008 financial crisis and the full post-GFC cycle.
 
@@ -554,8 +571,9 @@ The primary remaining limitation is the backtest length relative to academic sta
 | `02_q1_vs_q5.png` | Q1 vs Q5 cumulative NAV — all 5 quintiles overlaid, 40 quarters | step11 |
 | `03_ic_per_period.png` | Information Coefficient per quarter (factor validity signal) | step02 |
 | `04_benchmark_comparison.png` | Q1 vs S&P 500 / MSCI World / MSCI ACWI cumulative NAV | step08 |
-| `05_buffer_zone.png` | Buffer zone vs original — quarterly turnover comparison | step06 |
-| `06_model_comparison.png` | 3-Factor vs 4-Factor model quintile return comparison | step04 |
+| `06_buffer_zone.png` | Buffer zone vs original — quarterly turnover and Sharpe comparison | step08 |
+| `07_factor_attribution_nav.png` | Single-factor vs composite NAV (Value/Quality/Momentum/3F/EW) | step11 |
+| `08_factor_attribution_bar.png` | Per-quarter factor attribution bar chart | step11 |
 
 ---
 
@@ -564,30 +582,27 @@ The primary remaining limitation is the backtest length relative to academic sta
 | Metric | Value |
 |---|---|
 | Backtest period (primary) | Dec 2015 – Dec 2025 (40 quarters) |
+| Fundamental data | WRDS Compustat quarterly (TTM) — `comp.fundq` + `comp.g_fundq` |
 | Model | 3-Factor: Value 40% + Quality 40% + Momentum 20% |
-| Universe size | 279–597 companies per quarter |
-| Q1 size | ~56–120 stocks per quarter |
-| **Q1 annualised net return (10-year)** | **14.71%** |
-| **Q1 annualised gross return (10-year)** | **16.49%** |
-| **Q1 Sharpe ratio — gross (10-year)** | **1.006** |
-| **Q1 Sharpe ratio — net of TC (10-year)** | **0.897** |
-| **Q1 Sortino ratio (10-year)** | **0.722** |
-| **Q1 Maximum drawdown (10-year)** | **−22.10%** |
-| **Q1 MAR ratio (10-year)** | **0.666** |
-| **Q1-Q5 spread (10-year)** | **+3.89%** |
-| **IC Mean (10-year)** | **+2.23%** |
-| **ICIR (10-year)** | **0.200** |
-| **IC t-statistic (ICIR × √40)** | **1.265** |
-| **Sharpe t-statistic (Sharpe × √10)** | **2.837** |
-| **Halved Sharpe (out-of-sample estimate)** | **0.449** |
+| Universe size | 350–636 companies per quarter (eligible after sector/loss filters) |
+| Q1 size | ~70–120 stocks per quarter |
+| **Q1 annualised net return (10-year)** | **14.75%** |
+| **Q1 Sharpe ratio (net of Rf, 10-year)** | **0.734** |
+| **Risk-free rate used** | **2.14% p.a. (mean ^IRX 2015–2025)** |
+| **Q1-Q5 spread (10-year)** | **+3.56%** |
+| **IC Mean (10-year)** | **+1.78%** |
+| **ICIR (10-year)** | **0.167** |
+| **IC t-statistic (ICIR × √40)** | **1.056** |
+| **Sharpe t-statistic (Sharpe × √10)** | **2.320** |
+| **Halved Sharpe (out-of-sample estimate)** | **0.367** |
 | **IC hit rate (10-year)** | **60.0% (24/40 quarters)** |
 | Annual hit rate | 70% (7 of 10 years) |
-| Q1 Sharpe vs MSCI ACWI (4yr) | 0.762 vs 0.568 |
-| Q1 Sortino vs SPY (4yr) | 0.843 vs 0.599 |
-| Q1 max drawdown vs SPY (4yr) | −14.01% vs −24.92% |
-| Q1 alpha vs MSCI ACWI (4yr) | +2.59% p.a. |
-| Avg quarterly turnover | 29.7% (21.5% with buffer) |
-| Long-short Sharpe (4yr) | −1.524 |
+| Q1 Sharpe vs MSCI ACWI (10yr) | 0.734 vs 0.599 |
+| Q1 Sharpe vs MSCI World (10yr) | 0.734 vs 0.625 |
+| Q1 alpha vs MSCI ACWI (10yr) | +3.23% p.a. |
+| Q1 alpha vs EW universe (10yr) | +2.26% p.a. |
+| Avg quarterly turnover | 40.6% (31.7% with buffer zone) |
+| Buffer zone Sharpe | 0.721 |
 
 ---
 

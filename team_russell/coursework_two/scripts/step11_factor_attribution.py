@@ -38,6 +38,10 @@ CHARTS  = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
+
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
+RISK_FREE_ANNUAL = 0.0214
+
 sns.set_theme(style="whitegrid", font_scale=1.05)
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -134,7 +138,7 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
         std_q  = series.std(ddof=1)
         ann    = (1 + mean_q) ** 4 - 1
         vol    = std_q * np.sqrt(4)
-        sharpe = ann / vol if vol > 0 else np.nan
+        sharpe = (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan
         cum    = (1 + series).prod() - 1
         hit    = (series > 0).mean()
         stats.append({

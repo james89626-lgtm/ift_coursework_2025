@@ -29,6 +29,10 @@ RESULTS = BASE / "results"
 CHARTS  = BASE / "results" / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
+# ── Risk-free rate ────────────────────────────────────────────────────────────
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025 = 2.14%
+RISK_FREE_ANNUAL = 0.0214
+
 STOCK_CSV = RESULTS / "stock_returns_10year.csv"
 TC_RT     = 0.004   # round-trip transaction cost
 
@@ -114,9 +118,9 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
         q_df = df[df["quintile"] == q]
         # Average net return per period (one observation per period = EW portfolio)
         period_net = q_df.groupby("start_date")["net_return"].mean()
-        ann_ret  = (1 + period_net).prod() ** (4 / len(period_net)) - 1
+        ann_ret  = (1 + period_net.mean()) ** 4 - 1   # arithmetic mean annualisation
         ann_vol  = period_net.std(ddof=1) * np.sqrt(4)
-        sharpe   = ann_ret / ann_vol if ann_vol > 0 else np.nan
+        sharpe   = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
         hit_rate = (period_net > 0).mean()
         rows.append({
             "quintile":    q,

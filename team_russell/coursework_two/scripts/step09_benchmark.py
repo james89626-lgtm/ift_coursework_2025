@@ -43,6 +43,9 @@ CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
 
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
+RISK_FREE_ANNUAL = 0.0214
+
 PERIODS = [
     ("2021-12-31", "2022-03-31"),
     ("2022-03-31", "2022-06-30"),
@@ -158,7 +161,7 @@ def ann_stats(series: pd.Series) -> dict:
     std = series.std(ddof=1)
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
-    sharpe  = ann_ret / ann_vol if ann_vol > 0 else np.nan
+    sharpe  = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
     cum     = (1 + series).prod() - 1
     return {"ann_ret": ann_ret, "ann_vol": ann_vol, "sharpe": sharpe, "cum": cum}
 

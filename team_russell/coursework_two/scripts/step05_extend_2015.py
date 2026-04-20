@@ -443,10 +443,14 @@ def score_dec_date(eng, rebalance_date):
 
 # ── Phase 2: Insert quarterly dates ──────────────────────────────────────────
 def insert_quarterly_date(eng, src_dec_date, target_date):
-    """Copy Dec fundamentals to a quarterly date, add fresh low_vol + momentum."""
-    print(f"\n  → {target_date}  (fundamentals from {src_dec_date})")
+    """Add momentum to a quarterly date using its own fundamental scores.
 
-    # Load scored Dec date as base
+    If step04 has already written quarterly TTM scores for target_date,
+    those are used directly. Otherwise falls back to copying from src_dec_date.
+    """
+    print(f"\n  → {target_date}")
+
+    # Try to load target date's own quarterly scores first (from step04 TTM pull)
     with eng.connect() as conn:
         src = pd.read_sql(text("""
             SELECT TRIM(fv.symbol) AS symbol,
@@ -461,8 +465,30 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
             LEFT JOIN systematic_equity.company_static cs
                    ON TRIM(fv.symbol) = TRIM(cs.symbol)
             WHERE fv.period_date = :d
-              AND fv.composite_score IS NOT NULL
-        """), conn, params={"d": src_dec_date})
+              AND fv.value_score IS NOT NULL
+        """), conn, params={"d": target_date})
+
+    if src.empty:
+        # Fallback: copy from December (annual carry-forward)
+        print(f"    No quarterly scores found — copying from {src_dec_date}")
+        with eng.connect() as conn:
+            src = pd.read_sql(text("""
+                SELECT TRIM(fv.symbol) AS symbol,
+                       cs.gics_sector,
+                       fv.value_score, fv.quality_score,
+                       fv.bp, fv.ey, fv.cfy, fv.dy,
+                       fv.gpa, fv.roa, fv.wca, fv.ltde,
+                       fv.z_bp, fv.z_ey, fv.z_cfy, fv.z_dy,
+                       fv.z_gpa, fv.z_roa, fv.z_wca, fv.z_ltde,
+                       fv.market_cap, fv.book_value
+                FROM systematic_equity.factor_values fv
+                LEFT JOIN systematic_equity.company_static cs
+                       ON TRIM(fv.symbol) = TRIM(cs.symbol)
+                WHERE fv.period_date = :d
+                  AND fv.composite_score IS NOT NULL
+            """), conn, params={"d": src_dec_date})
+    else:
+        print(f"    Using quarterly TTM scores ({len(src)} companies)")
 
     if src.empty:
         print(f"    No data from {src_dec_date} — skipping")

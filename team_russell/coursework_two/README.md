@@ -16,14 +16,14 @@ The portfolio ranks all eligible stocks by a composite factor score, selects the
 | Metric | Value |
 |---|---|
 | Backtest period | Dec 2015 – Dec 2025 (40 quarters) |
-| Q1 annualised net return | 12.97% p.a. |
-| Q1 annualised volatility | 16.27% |
-| Q1 Sharpe ratio | 0.797 |
-| Q1-Q5 spread | +3.26% p.a. |
-| IC hit rate | 57.5% (23 of 40 quarters) |
-| ICIR | 0.161 |
-| Buffer-zone Sharpe (robustness) | 0.911 |
-| Alpha vs EW universe | +1.87% p.a. |
+| Q1 annualised net return | 14.75% p.a. |
+| Q1 annualised volatility | 17.18% |
+| Q1 Sharpe ratio (net of Rf) | 0.734 |
+| Q1-Q5 spread | +3.56% p.a. |
+| IC hit rate | 60.0% (24 of 40 quarters) |
+| ICIR | 0.167 |
+| Buffer-zone Sharpe (robustness) | 0.721 |
+| Alpha vs EW universe | +2.26% p.a. |
 
 ---
 
@@ -50,9 +50,9 @@ poetry run python ../coursework_two/scripts/step06_ic_analysis.py
 | Step | Script | What it does | Output |
 |---|---|---|---|
 | 01 | `step01_portfolio_returns.py` | Initial 12-quarter returns from PostgreSQL + yfinance | `stock_returns.csv` |
-| 02 | `step02_add_momentum.py` | Add Momentum as 3rd factor; save model comparison chart | `stock_returns.csv` (updated), `06_model_comparison.png` |
+| 02 | `step02_add_momentum.py` | Add Momentum as 3rd factor (intermediate step, superseded by step05) | `stock_returns.csv` (updated) |
 | 03 | `step03_extend_2022.py` | Extend to Dec 2021, adds 2022 bear market (16 quarters) | `stock_returns_extended.csv` |
-| 04 | `step04_wrds_pull.py` _(skip — needs WRDS credentials)_ | Pull annual fundamentals from WRDS/Compustat (`comp.funda`). Writes to Dec 31 dates only — scores carry forward to Q1/Q2/Q3 in step05. | PostgreSQL `factor_values` (Dec 31 dates) |
+| 04 | `step04_wrds_pull.py` _(skip — needs WRDS credentials)_ | Pull quarterly TTM fundamentals from WRDS/Compustat (`comp.g_fundq`). Applies 45-day reporting lag; upserts all 40 rebalance dates. | PostgreSQL `factor_values` (all 40 dates) |
 | 05 | `step05_extend_2015.py` | Extend to Dec 2015 — full 40-quarter dataset | `stock_returns_10year.csv` |
 
 ### Phase 2 — Analysis _(all read from `stock_returns_10year.csv`)_
@@ -61,7 +61,7 @@ poetry run python ../coursework_two/scripts/step06_ic_analysis.py
 |---|---|---|---|
 | 06 | `step06_ic_analysis.py` | Spearman IC per quarter + performance summary table | `ic_analysis.csv`, `03_ic_per_period.png` |
 | 07 | `step07_turnover.py` | Q1 turnover and sector active weights | `turnover.csv`, `sector_weights.csv` |
-| 08 | `step08_buffer_zone.py` | Buffer zone robustness test (15% entry / 25% exit) | `buffer_comparison.csv`, `05_buffer_zone.png` |
+| 08 | `step08_buffer_zone.py` | Buffer zone robustness test (15% entry / 25% exit) | `buffer_comparison.csv`, `06_buffer_zone.png` |
 | 09 | `step09_benchmark.py` | Compare Q1 vs SPY / MSCI World / MSCI ACWI | `benchmark_comparison.csv`, `04_benchmark_comparison.png` |
 | 10 | `step10_final_charts.py` | Regenerate primary NAV charts | `01_10year_nav.png`, `02_q1_vs_q5.png` |
 | 11 | `step11_factor_attribution.py` | Value vs Quality vs Momentum vs Composite | `factor_attribution.csv`, `07/08_factor_attribution*.png` |
@@ -121,8 +121,7 @@ results/
     02_q1_vs_q5.png             — Q1 vs Q5 comparison, 40 quarters
     03_ic_per_period.png        — IC per quarter, 40 periods
     04_benchmark_comparison.png — Q1 vs S&P 500 / MSCI World / MSCI ACWI
-    05_buffer_zone.png          — Buffer zone robustness test
-    06_model_comparison.png     — 3-Factor vs 4-Factor model
+    06_buffer_zone.png          — Buffer zone robustness test
     07_factor_attribution_nav.png — Single-factor vs composite NAV
     08_factor_attribution_bar.png — Per-quarter factor attribution
 
