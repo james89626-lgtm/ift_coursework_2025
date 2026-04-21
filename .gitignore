@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Python virtual environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Poetry
+poetry.lock
+
+# IDE — keep shared settings, ignore personal overrides
+.vscode/settings.local.json
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables
+.env
+.pgpass

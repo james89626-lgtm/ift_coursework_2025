@@ -13,7 +13,7 @@ the 20% quintile boundary, without changing the strategy signal.
 
 Outputs:
   results/buffer_comparison.csv
-  results/charts/06_buffer_zone.png
+  results/charts/05_buffer_zone.png
 
 Usage:
     cd team_russell/coursework_one
@@ -40,6 +40,9 @@ CHARTS.mkdir(parents=True, exist_ok=True)
 ENTRY_PCT = 0.15   # must be in top 15% to enter buffered Q1
 EXIT_PCT  = 0.25   # must fall below top 25% to exit buffered Q1
 TC_RT     = 0.004
+
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
+RISK_FREE_ANNUAL = 0.0214
 
 
 # ── Load data ─────────────────────────────────────────────────────────────────
@@ -147,7 +150,7 @@ def summary(ret_df: pd.DataFrame) -> dict:
     return {
         "ann_return": ann,
         "ann_vol":    vol,
-        "sharpe":     ann / vol if vol > 0 else np.nan,
+        "sharpe":     (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan,
         "cum":        (1 + r).prod() - 1,
     }
 
@@ -197,7 +200,7 @@ def chart(orig_to: pd.DataFrame, buf_to: pd.DataFrame,
     ax2.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
 
     fig.tight_layout()
-    out = CHARTS / "06_buffer_zone.png"
+    out = CHARTS / "05_buffer_zone.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")

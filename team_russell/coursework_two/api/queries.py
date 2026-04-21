@@ -15,6 +15,7 @@ TURNOVER    = str(RESULTS / "turnover.csv")
 BENCHMARK   = str(RESULTS / "benchmark_comparison.csv")
 
 TC_RT = 0.004  # round-trip transaction cost
+RISK_FREE_ANNUAL = 0.0214  # mean annualised 3-month T-bill yield Dec 2015–Dec 2025
 
 
 def _conn():
@@ -44,7 +45,7 @@ def get_quintile_summary() -> list[dict]:
                 COUNT(*)                             AS n_periods,
                 AVG(net_return)                      AS avg_quarterly_net,
                 STDDEV(net_return)                   AS std_quarterly,
-                POW(1 + AVG(net_return), 4) - 1      AS ann_net_return,
+                POW(1 + AVG(net_return), 4) - 1            AS ann_net_return,
                 STDDEV(net_return) * SQRT(4)         AS ann_vol,
                 SUM(CASE WHEN net_return > 0 THEN 1 ELSE 0 END) * 1.0
                     / COUNT(*)                       AS hit_rate
@@ -57,7 +58,7 @@ def get_quintile_summary() -> list[dict]:
             ROUND(avg_quarterly_net * 100, 3)   AS avg_quarterly_net_pct,
             ROUND(ann_net_return * 100, 2)       AS ann_net_return_pct,
             ROUND(ann_vol * 100, 2)              AS ann_vol_pct,
-            ROUND(ann_net_return / ann_vol, 3)   AS sharpe_ratio,
+            ROUND((ann_net_return - {RISK_FREE_ANNUAL}) / ann_vol, 3)   AS sharpe_ratio,
             ROUND(hit_rate * 100, 1)             AS hit_rate_pct
         FROM stats
         ORDER BY quintile

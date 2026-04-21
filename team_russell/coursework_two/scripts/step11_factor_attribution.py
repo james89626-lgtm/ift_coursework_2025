@@ -14,8 +14,8 @@ Window: Dec 2022 – Sep 2025 (12 quarters) — periods with full individual fac
 
 Outputs:
   results/factor_attribution.csv
-  results/charts/07_factor_attribution_nav.png
-  results/charts/08_factor_attribution_bar.png
+  results/charts/08_factor_attribution_nav.png
+  results/charts/09_factor_attribution_bar.png
 
 Usage:
     cd team_russell/coursework_one
@@ -38,6 +38,10 @@ CHARTS  = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
+
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
+RISK_FREE_ANNUAL = 0.0214
+
 sns.set_theme(style="whitegrid", font_scale=1.05)
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -134,7 +138,7 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
         std_q  = series.std(ddof=1)
         ann    = (1 + mean_q) ** 4 - 1
         vol    = std_q * np.sqrt(4)
-        sharpe = ann / vol if vol > 0 else np.nan
+        sharpe = (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan
         cum    = (1 + series).prod() - 1
         hit    = (series > 0).mean()
         stats.append({
@@ -150,7 +154,7 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ── Chart 1: Cumulative NAV ───────────────────────────────────────────────────
-def chart_nav(port_df: pd.DataFrame):
+def chart_nav(port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str):
     fig, ax = plt.subplots(figsize=(13, 6))
 
     for name, style in PORTFOLIOS.items():
@@ -176,7 +180,7 @@ def chart_nav(port_df: pd.DataFrame):
 
     ax.set_title(
         "Factor Attribution: Single-Factor vs 3F Composite (base=100)\n"
-        "Net of 0.4% TC  |  Dec 2022 – Sep 2025  |  12 quarters  |  Equal-weighted Q1",
+        f"Net of 0.4% TC  |  {start_yr} – {end_yr}  |  {n_periods} quarters  |  Equal-weighted Q1",
         fontsize=12, fontweight="bold"
     )
     ax.set_ylabel("NAV (base 100)")
@@ -184,7 +188,7 @@ def chart_nav(port_df: pd.DataFrame):
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.0f"))
     fig.tight_layout()
 
-    out = CHARTS / "07_factor_attribution_nav.png"
+    out = CHARTS / "08_factor_attribution_nav.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
@@ -216,7 +220,7 @@ def chart_period_bars(port_df: pd.DataFrame):
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
     fig.tight_layout()
 
-    out = CHARTS / "08_factor_attribution_bar.png"
+    out = CHARTS / "09_factor_attribution_bar.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
@@ -240,12 +244,16 @@ def main():
     port_df.to_csv(out_csv, index=False)
     print(f"  Saved {out_csv.name} ({len(port_df)} rows)")
 
+    n_periods = len(port_df)
+    start_yr  = port_df["start_date"].iloc[0].strftime("%b %Y")
+    end_yr    = port_df["end_date"].iloc[-1].strftime("%b %Y")
+
     print("\nGenerating charts...")
-    chart_nav(port_df)
+    chart_nav(port_df, n_periods, start_yr, end_yr)
     chart_period_bars(port_df)
 
     print("\n" + "=" * 65)
-    print("FACTOR ATTRIBUTION RESULTS  (12 quarters, Dec 2022 – Sep 2025)")
+    print(f"FACTOR ATTRIBUTION RESULTS  ({n_periods} quarters, {start_yr} – {end_yr})")
     print("=" * 65)
     print(stats.to_string(index=False))
 

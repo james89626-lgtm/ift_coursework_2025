@@ -1,0 +1,5 @@
+{
+  "python.analysis.extraPaths": [
+    "team_russell/coursework_two/api"
+  ]
+}

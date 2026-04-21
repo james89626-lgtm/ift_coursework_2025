@@ -1,4 +1,4 @@
-"""Step 12 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
+"""Step 09 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
 
 Adds proper market index benchmarks alongside the internal equal-weighted universe
 benchmark used in earlier steps.
@@ -15,13 +15,12 @@ For each quarterly holding period:
 
 Outputs:
   results/benchmark_comparison.csv
-  results/charts/21_q1_vs_benchmarks.png
-  results/charts/22_benchmark_nav.png
-  results/charts/23_q1_alpha_vs_benchmarks.png
+  results/charts/04_benchmark_comparison.png
+  results/charts/05_benchmark_alpha.png
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step12_benchmark_comparison.py
+    poetry run python ../coursework_two/scripts/step09_benchmark.py
 """
 
 import warnings
@@ -42,6 +41,9 @@ CHARTS  = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
+
+# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
+RISK_FREE_ANNUAL = 0.0214
 
 PERIODS = [
     ("2021-12-31", "2022-03-31"),
@@ -78,7 +80,7 @@ def download_index_prices() -> dict:
     prices = {}
     for ticker in BENCHMARKS:
         hist = yf.Ticker(ticker).history(
-            start="2021-12-01", end="2026-01-05", auto_adjust=True
+            start="2015-10-01", end="2026-01-05", auto_adjust=True
         )
         if not hist.empty:
             series = hist["Close"]
@@ -106,7 +108,7 @@ def index_return(series: pd.Series, start_date: str, end_date: str) -> float:
 
 # ── Load Q1 returns ───────────────────────────────────────────────────────────
 def load_q1_returns() -> pd.DataFrame:
-    stock = pd.read_csv(RESULTS / "stock_returns_extended.csv")
+    stock = pd.read_csv(RESULTS / "stock_returns_10year.csv")
     stock["start_date"] = pd.to_datetime(stock["start_date"])
     stock["end_date"]   = pd.to_datetime(stock["end_date"])
 
@@ -158,7 +160,7 @@ def ann_stats(series: pd.Series) -> dict:
     std = series.std(ddof=1)
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
-    sharpe  = ann_ret / ann_vol if ann_vol > 0 else np.nan
+    sharpe  = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
     cum     = (1 + series).prod() - 1
     return {"ann_ret": ann_ret, "ann_vol": ann_vol, "sharpe": sharpe, "cum": cum}
 
@@ -192,13 +194,13 @@ def chart_nav_comparison(comp_df: pd.DataFrame):
     ax.axhline(100, color="grey", linewidth=0.5, linestyle="--")
 
     ax.set_title("Cumulative NAV: Q1 Strategy vs Market Benchmarks (base=100)\n"
-                 "Net of 0.4% round-trip transaction cost | Dec 2021 – Dec 2025",
+                 "Net of 0.4% round-trip transaction cost | Dec 2015 – Dec 2025",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left", fontsize=9)
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
     fig.tight_layout()
-    path = CHARTS / "21_q1_vs_benchmarks_nav.png"
+    path = CHARTS / "04_benchmark_comparison.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     print(f"  Saved {path.name}")
@@ -246,7 +248,7 @@ def chart_alpha_per_period(comp_df: pd.DataFrame):
                  "Blue = outperformed, Red = underperformed | Shading = 2022 bear market",
                  fontsize=12, fontweight="bold")
     fig.tight_layout()
-    path = CHARTS / "22_q1_alpha_vs_benchmarks.png"
+    path = CHARTS / "05_benchmark_alpha.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     print(f"  Saved {path.name}")
@@ -270,7 +272,7 @@ def main():
     ]
 
     print(f"\n{'='*72}")
-    print("PERFORMANCE COMPARISON: Q1 vs MARKET BENCHMARKS (Dec 2021 – Dec 2025)")
+    print("PERFORMANCE COMPARISON: Q1 vs MARKET BENCHMARKS (Dec 2015 – Dec 2025)")
     print(f"{'='*72}")
     print(f"\n{'Strategy':<22} {'Ann.Return':>12} {'Ann.Vol':>10} {'Sharpe':>8} "
           f"{'4yr Cum':>10}")
@@ -318,8 +320,8 @@ def main():
               f"{q1:>5.2f}%  {spy:>5.2f}%  {acwi:>5.2f}%  "
               f"{q1-spy:>+6.2f}%  {q1-acwi:>+6.2f}%{tag}")
 
-    # ── Charts ────────────────────────────────────────────────────────────────
-    print("\nGenerating charts...")
+    # ── Chart ─────────────────────────────────────────────────────────────────
+    print("\nGenerating chart...")
     chart_nav_comparison(comp_df)
     chart_alpha_per_period(comp_df)
 

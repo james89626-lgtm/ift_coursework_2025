@@ -9,135 +9,62 @@ A **3-factor long-only systematic equity strategy** combining Value, Quality, an
 
 The portfolio ranks all eligible stocks by a composite factor score, selects the top 20% (Q1, ~119 stocks), weights them equally, and rebalances every quarter. Transaction costs of 0.4% round-trip are applied at every rebalance.
 
+**Factor weights:** Value 40% + Quality 40% + Momentum 20%
+
 **Final results:**
 
 | Metric | Value |
 |---|---|
 | Backtest period | Dec 2015 – Dec 2025 (40 quarters) |
-| Q1 annualised net return | 14.71% p.a. |
-| Q1 Sharpe ratio | 0.897 |
-| Q1-Q5 spread | +3.89% p.a. |
-| IC hit rate | 60% (24 of 40 quarters) |
-| ICIR | 0.200 |
+| Q1 annualised net return | 14.75% p.a. |
+| Q1 annualised volatility | 17.18% |
+| Q1 Sharpe ratio (net of Rf) | 0.734 |
+| Q1-Q5 spread | +3.56% p.a. |
+| IC hit rate | 60.0% (24 of 40 quarters) |
+| ICIR | 0.167 |
+| Buffer-zone Sharpe (robustness) | 0.721 |
+| Alpha vs EW universe | +2.26% p.a. |
 
 ---
 
-## How the Backtest Was Built — Progressive Extension
+## How to Run
 
-The pipeline was built in stages, each extending the backtest window further back in time. This is why different steps reference different date ranges:
-
-```
-Step 01–08   Dec 2022 – Dec 2025   (12 quarters, initial build)
-     ↓
-Step 07      Dec 2021 – Dec 2025   (+4 quarters, adds 2022 bear market)
-     ↓
-Step 09      WRDS data pull        (2015–2024 fundamentals for US + Europe)
-     ↓
-Step 10      Dec 2015 – Dec 2025   (+24 quarters, full 10-year backtest)
-     ↓
-Step 11      Final charts          (from the complete 40-quarter dataset)
-```
-
-The primary results throughout the report come from **Step 10 onwards** — the full 40-quarter dataset.
-
----
-
-## Pipeline Reference
-
-Run all scripts from `team_russell/coursework_one/` using Poetry:
+All commands run from `team_russell/coursework_one/`:
 
 ```bash
 cd team_russell/coursework_one
-poetry run python ../coursework_two/main.py          # run full pipeline
-poetry run python ../coursework_two/scripts/<step>.py  # run single step
+
+# Run full Phase 2 analysis pipeline
+poetry run python ../coursework_two/scripts/step06_ic_analysis.py
+poetry run python ../coursework_two/scripts/step07_turnover.py
+poetry run python ../coursework_two/scripts/step08_buffer_zone.py
+poetry run python ../coursework_two/scripts/step09_benchmark.py
+poetry run python ../coursework_two/scripts/step10_final_charts.py
+poetry run python ../coursework_two/scripts/step11_factor_attribution.py
 ```
 
 ---
 
-### Phase 1 — Data Build
+## Pipeline
 
-#### Step 01 — `step01_portfolio_returns.py`
-Reads composite factor scores from PostgreSQL, assigns quintiles, computes
-equal-weighted returns for each quarterly holding period (Dec 2022 – Dec 2025).
+### Phase 1 — Data Build _(run once; requires PostgreSQL + WRDS)_
 
-- **Input:** PostgreSQL `factor_values`, yfinance prices
-- **Output:** `results/stock_returns.csv`, `results/quintile_returns.csv`
+| Step | Script | What it does | Output |
+|---|---|---|---|
+| 04 | `step04_wrds_pull.py` _(needs WRDS credentials)_ | Pull quarterly TTM fundamentals from WRDS (`comp.g_fundq`), 45-day lag, upsert all 40 dates | PostgreSQL `factor_values` |
+| 05 | `step05_extend_2015.py` | Extend to Dec 2015 — builds the primary 40-quarter dataset | `stock_returns_10year.csv` |
 
-#### Step 02 — `step02_add_momentum.py`
-Adds Momentum (12-1 month return) as the third factor. Recomputes the composite
-score with final weights **Value 40% + Quality 40% + Momentum 20%**. Also tests
-the 4-factor model (Low Vol included) and saves the comparison chart.
+### Phase 2 — Analysis _(all read `stock_returns_10year.csv`; no DB required)_
 
-- **Input:** PostgreSQL `factor_values`, yfinance prices
-- **Output:** `results/stock_returns.csv` (updated), `results/charts/06_model_comparison.png`
-
-#### Step 03 — `step03_extend_2022.py`
-Extends the backtest to December 2021, adding 4 quarters of the 2022 bear market.
-Prerequisite for Step 05.
-
-- **Input:** PostgreSQL `factor_values`, yfinance prices
-- **Output:** `results/stock_returns_extended.csv`
-
-#### Step 04 — `step04_wrds_pull.py` _(requires WRDS credentials)_
-Pulls 10 years of fundamental data from WRDS/Compustat for US and European stocks.
-**Takes 10–15 minutes.** Run separately before Step 05.
-
-- **Input:** WRDS PostgreSQL (`comp.funda`, `comp.g_funda`)
-- **Output:** Updated `systematic_equity.factor_values` table (2015–2024 rows)
-
-#### Step 05 — `step05_extend_2015.py`
-Extends the backtest to December 2015 using WRDS fundamentals. Downloads all
-prices once into a disk cache (`results/_price_cache.parquet`) to avoid Yahoo
-Finance rate limits. Combines 24 new quarters with the 16 from Step 03 to produce
-the full 40-quarter dataset.
-
-- **Input:** PostgreSQL `factor_values`, `results/stock_returns_extended.csv`
-- **Output:** `results/stock_returns_10year.csv` (40 quarters, ~17,500 rows)
-
----
-
-### Phase 2 — Analysis _(all read from `stock_returns_10year.csv`)_
-
-#### Step 06 — `step06_ic_analysis.py`
-Computes the Information Coefficient (IC) — Spearman rank correlation between
-composite scores and next-quarter returns — across all 40 quarters.
-
-- **Output:** `results/ic_analysis.csv`, `results/charts/03_ic_per_period.png`
-
-#### Step 07 — `step07_turnover.py`
-Quarterly Q1 turnover analysis and sector active weights across 40 quarters.
-
-- **Output:** `results/turnover.csv`, `results/sector_weights.csv`, `results/charts/turnover_per_period.png`
-
-#### Step 08 — `step08_buffer_zone.py`
-Buffer zone robustness test (15% entry / 25% exit) across all 40 quarters.
-Reduces turnover while improving net return and Sharpe.
-
-- **Output:** `results/buffer_comparison.csv`, `results/charts/05_buffer_zone.png`
-
-#### Step 09 — `step09_benchmark.py`
-Downloads SPY, MSCI World (URTH), and MSCI ACWI benchmark returns and compares
-against Q1 portfolio performance.
-
-- **Output:** `results/benchmark_comparison.csv`, `results/charts/04_benchmark_comparison.png`
-
-#### Step 10 — `step10_final_charts.py`
-Regenerates the two primary presentation charts from the 40-quarter dataset.
-Run this to refresh charts without re-running the full pipeline.
-
-- **Output:** `results/charts/01_10year_nav.png`, `results/charts/02_q1_vs_q5.png`
-
-#### Step 11 — `step11_factor_attribution.py`
-Compares single-factor portfolios (Value-only, Quality-only, Momentum-only)
-against the 3-Factor composite to quantify diversification benefit.
-
-- **Output:** `results/factor_attribution.csv`, `results/charts/07_factor_attribution_nav.png`, `results/charts/08_factor_attribution_bar.png`
-
-#### Step 12 — `step12_long_short.py` _(optional)_
-Dollar-neutral long-short evaluation (long Q1, short Q5). Included as a
-robustness test — the strategy performs better as long-only.
-
-- **Output:** `results/long_short_returns.csv`
+| Step | Script | What it does | Output |
+|---|---|---|---|
+| 06 | `step06_ic_analysis.py` | Spearman IC per quarter + quintile performance table | `ic_analysis.csv`, `03_ic_per_period.png` |
+| 07 | `step07_turnover.py` | Q1 turnover per period + sector active weights | `turnover.csv`, `sector_weights.csv`, `06_turnover_per_period.png`, `07_sector_active_weights.png` |
+| 08 | `step08_buffer_zone.py` | Buffer zone robustness test (15% entry / 25% exit) | `buffer_comparison.csv`, `05_buffer_zone.png` |
+| 09 | `step09_benchmark.py` | Compare Q1 vs SPY / MSCI World / MSCI ACWI | `benchmark_comparison.csv`, `04_benchmark_comparison.png`, `05_benchmark_alpha.png` |
+| 10 | `step10_final_charts.py` | Regenerate primary NAV charts | `01_10year_nav.png`, `02_q1_vs_q5.png` |
+| 11 | `step11_factor_attribution.py` | Value vs Quality vs Momentum vs Composite | `factor_attribution.csv`, `08_factor_attribution_nav.png`, `09_factor_attribution_bar.png` |
+| 12 | `step12_long_short.py` _(optional)_ | Long Q1 / Short Q5 robustness test | `long_short_returns.csv`, `10_long_short_cumulative.png`, `11_long_short_per_period.png`, `12_long_short_q1q5.png` |
 
 ---
 
@@ -146,10 +73,10 @@ robustness test — the strategy performs better as long-only.
 From `team_russell/coursework_one/`:
 
 ```bash
-# FastAPI — REST endpoints backed by DuckDB (http://localhost:8000/docs)
+# FastAPI — http://localhost:8000/docs
 poetry run uvicorn api.main:app --app-dir ../coursework_two --reload --port 8000
 
-# Streamlit dashboard (http://localhost:8501)
+# Streamlit dashboard — http://localhost:8501
 poetry run streamlit run ../coursework_two/dashboard/app.py
 ```
 
@@ -161,7 +88,7 @@ poetry run streamlit run ../coursework_two/dashboard/app.py
 | `GET /api/performance/summary` | Top-level KPIs (Q1 return, Sharpe, spread) |
 | `GET /api/performance/quintiles` | All 5 quintiles — return, vol, Sharpe, hit rate |
 | `GET /api/performance/annual` | Q1 vs Q5 by calendar year (2016–2025) |
-| `GET /api/ic/summary` | Mean IC, ICIR, hit rate (40 periods) |
+| `GET /api/ic/summary` | Mean IC, ICIR, hit rate |
 | `GET /api/ic/series` | IC per quarter with significance flag |
 | `GET /api/dates` | All 40 rebalance dates (most recent first) |
 | `GET /api/stocks?date=&quintile=` | Stocks with factor scores at a given date |
@@ -170,10 +97,10 @@ poetry run streamlit run ../coursework_two/dashboard/app.py
 
 | Page | Content |
 |---|---|
-| 🏠 Overview | KPI cards + interactive 10-year NAV chart with regime shading |
-| 📈 Performance | Quintile table + annual Q1-Q5 spread bar chart + Sharpe chart |
-| 🔬 IC Analysis | IC per quarter (40 periods), coloured by positive/negative |
-| 🔍 Stock Browser | Filter by rebalance date and quintile, view factor scores |
+| Overview | KPI cards + interactive 10-year NAV chart + benchmark comparison |
+| Performance | Quintile table + annual Q1-Q5 spread + Sharpe chart |
+| IC Analysis | IC per quarter (40 periods), coloured by positive/negative |
+| Stock Browser | Filter by rebalance date and quintile, view factor scores |
 
 ---
 
@@ -181,40 +108,38 @@ poetry run streamlit run ../coursework_two/dashboard/app.py
 
 ```
 results/
-  stock_returns.csv             — Initial 12-quarter stock-level returns (step01/02)
-  stock_returns_extended.csv    — Extended to Dec 2021, 16 quarters (step03)
   stock_returns_10year.csv      — PRIMARY: full 40-quarter dataset (step05)
-  _price_cache.parquet          — yfinance price cache (auto-generated, gitignored)
-  ic_analysis.csv               — IC per period, 40 quarters (step06)
-  turnover.csv                  — Quarterly Q1 turnover, 40 quarters (step07)
-  sector_weights.csv            — Sector active weights, 40 quarters (step07)
-  buffer_comparison.csv         — Buffer zone vs original, 40 quarters (step08)
+  ic_analysis.csv               — IC per period (step06)
+  turnover.csv                  — Q1 turnover per quarter (step07)
+  sector_weights.csv            — Sector active weights (step07)
+  buffer_comparison.csv         — Buffer zone vs original (step08)
   benchmark_comparison.csv      — Q1 vs SPY/URTH/ACWI (step09)
   factor_attribution.csv        — Single-factor vs composite (step11)
+  long_short_returns.csv        — Long-short portfolio returns (step12, optional)
   charts/
-    01_10year_nav.png           — PRIMARY: 10-year quintile NAV + Q1-Q5 spread bar
-    02_q1_vs_q5.png             — Q1 vs Q5 all quintiles, 40 quarters
-    03_ic_per_period.png        — IC per quarter, 40 periods
-    04_benchmark_comparison.png — Q1 vs S&P 500 / MSCI World / MSCI ACWI
-    05_buffer_zone.png          — Buffer zone turnover reduction robustness test
-    06_model_comparison.png     — 3-Factor vs 4-Factor model quintile comparison
-    07_factor_attribution_nav.png — Single-factor vs composite cumulative NAV
-    08_factor_attribution_bar.png — Per-quarter attribution bars
-    turnover_per_period.png     — Q1 turnover per rebalance (supplementary)
-    sector_active_weights.png   — Avg sector tilts Q1 vs universe (supplementary)
+    01_10year_nav.png               — PRIMARY: 10-year quintile NAV (step10)
+    02_q1_vs_q5.png                 — Q1 vs Q5 comparison, 40 quarters (step10)
+    03_ic_per_period.png            — IC per quarter, 40 periods (step06)
+    04_benchmark_comparison.png     — Q1 vs S&P 500 / MSCI World / MSCI ACWI (step09)
+    05_benchmark_alpha.png          — Q1 quarterly alpha vs benchmarks (step09)
+    05_buffer_zone.png              — Buffer zone robustness test (step08)
+    06_turnover_per_period.png      — Q1 turnover per quarter (step07)
+    07_sector_active_weights.png    — Sector active weight heatmap (step07)
+    08_factor_attribution_nav.png   — Single-factor vs composite NAV (step11)
+    09_factor_attribution_bar.png   — Per-quarter factor attribution (step11)
+    10_long_short_cumulative.png    — Long-Short vs Long-Only vs EW NAV (step12)
+    11_long_short_per_period.png    — Long-Short return per quarter (step12)
+    12_long_short_q1q5.png          — Q1 vs Q5 gross returns per quarter (step12)
 
 api/
   main.py     — FastAPI application (8 endpoints)
-  queries.py  — DuckDB analytical queries over result CSVs
+  queries.py  — DuckDB queries over result CSVs
 
 dashboard/
   app.py      — Streamlit 4-page interactive dashboard
 
 docs/
   CW2_Report_Draft.md         — Full investment strategy report
-
-static/
-  factor_values.csv           — Factor values export (3-factor model)
 ```
 
 ---
@@ -222,6 +147,6 @@ static/
 ## Prerequisites
 
 - PostgreSQL with `systematic_equity.factor_values` table (from CW1 pipeline)
-- WRDS account with credentials in `~/.pgpass` (Step 09 only)
+- WRDS account with credentials in `~/.pgpass` (Step 04 only)
 - Python 3.11 via Poetry — see `../coursework_one/pyproject.toml`
 - Required packages: `duckdb`, `fastapi`, `uvicorn`, `streamlit`, `plotly`, `yfinance`

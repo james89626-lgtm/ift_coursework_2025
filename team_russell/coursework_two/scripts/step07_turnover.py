@@ -11,8 +11,8 @@ Computes:
 Outputs:
   results/turnover.csv
   results/sector_weights.csv
-  results/charts/turnover_per_period.png
-  results/charts/sector_active_weights.png
+  results/charts/06_turnover_per_period.png
+  results/charts/07_sector_active_weights.png
 
 Usage:
     cd team_russell/coursework_one
@@ -132,7 +132,7 @@ def compute_sector_weights(df: pd.DataFrame, sector_map: dict) -> pd.DataFrame:
 
 # ── Charts ────────────────────────────────────────────────────────────────────
 def chart_turnover(to_df: pd.DataFrame):
-    labels = [f"{r.from_date.strftime('%b\'%y')}" for r in to_df.itertuples()]
+    labels = [r.from_date.strftime("%b'%y") for r in to_df.itertuples()]
     avg    = to_df["turnover_rate"].mean()
 
     fig, ax = plt.subplots(figsize=(14, 5))
@@ -154,7 +154,7 @@ def chart_turnover(to_df: pd.DataFrame):
     ax.legend()
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f%%'))
     fig.tight_layout()
-    out = CHARTS / "turnover_per_period.png"
+    out = CHARTS / "06_turnover_per_period.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
@@ -181,7 +181,7 @@ def chart_sector_weights(sec_df: pd.DataFrame):
     )
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.1f%%'))
     fig.tight_layout()
-    out = CHARTS / "sector_active_weights.png"
+    out = CHARTS / "07_sector_active_weights.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"  Saved {out.name}")
