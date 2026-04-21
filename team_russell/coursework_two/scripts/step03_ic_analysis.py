@@ -1,4 +1,4 @@
-"""Step 06 — IC Analysis and Performance Summary Table.
+"""Step 03 — IC Analysis and Performance Summary Table.
 
 Reads from stock_returns_10year.csv (40 quarters, 2015–2025).
 
@@ -10,7 +10,7 @@ Produces:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step06_ic_analysis.py
+    poetry run python ../coursework_two/scripts/step03_ic_analysis.py
 """
 
 import warnings
@@ -162,7 +162,7 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
-    print("Step 06 — IC Analysis (40 quarters)")
+    print("Step 03 — IC Analysis (40 quarters)")
     df    = load_data()
     ic_df = compute_ic(df)
     chart_ic(ic_df)

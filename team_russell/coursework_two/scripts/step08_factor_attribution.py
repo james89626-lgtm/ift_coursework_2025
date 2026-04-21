@@ -1,4 +1,4 @@
-"""Step 12 — Factor Attribution Analysis.
+"""Step 08 — Factor Attribution Analysis.
 
 Compares single-factor portfolios (Value-only, Quality-only, Momentum-only)
 against the combined 3-Factor composite to answer the question:

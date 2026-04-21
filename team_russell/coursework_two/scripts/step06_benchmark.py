@@ -1,4 +1,4 @@
-"""Step 09 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
+"""Step 06 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
 
 Adds proper market index benchmarks alongside the internal equal-weighted universe
 benchmark used in earlier steps.
@@ -20,7 +20,7 @@ Outputs:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step09_benchmark.py
+    poetry run python ../coursework_two/scripts/step06_benchmark.py
 """
 
 import warnings

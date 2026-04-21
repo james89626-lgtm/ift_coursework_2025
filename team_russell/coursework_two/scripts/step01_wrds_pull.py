@@ -1,4 +1,4 @@
-"""Step 04 — Pull QUARTERLY fundamentals from WRDS/Compustat with TTM metrics.
+"""Step 01 — Pull QUARTERLY fundamentals from WRDS/Compustat with TTM metrics.
 
 Uses comp.fundq (US) and comp.g_fundq (Global) so that Value and Quality
 scores refresh every quarter, not just at December annual reports.
@@ -30,7 +30,7 @@ Process:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step04_wrds_pull.py
+    poetry run python ../coursework_two/scripts/step01_wrds_pull.py
 """
 
 import os

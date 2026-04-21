@@ -1,4 +1,4 @@
-"""Step 10 — Final Chart Generation.
+"""Step 07 — Final Chart Generation.
 
 Regenerates the two primary presentation charts from saved CSV data.
 Run this after step05 to fix or refresh charts without re-running the full pipeline.
@@ -9,7 +9,7 @@ Charts produced:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step10_final_charts.py
+    poetry run python ../coursework_two/scripts/step07_final_charts.py
 """
 
 from pathlib import Path

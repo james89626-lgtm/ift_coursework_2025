@@ -1,4 +1,4 @@
-"""Step 05 — Extend backtest to 2015 using WRDS fundamental data.
+"""Step 02 — Extend backtest to 2015 using WRDS fundamental data.
 
 Background
 ----------
@@ -24,12 +24,12 @@ This step uses those scores to build the full 40-quarter dataset:
 New periods added:
   2015-12-31 → 2016-03-31  …  2021-09-30 → 2021-12-31  (24 quarters)
 
-Combined with step 04's 16 quarters (2022–2025) → 40 quarters total.
+Combined with step 01's 16 quarters (2022–2025) → 40 quarters total.
 
 Usage
 -----
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step05_extend_2015.py
+    poetry run python ../coursework_two/scripts/step02_extend_2015.py
 """
 
 import math

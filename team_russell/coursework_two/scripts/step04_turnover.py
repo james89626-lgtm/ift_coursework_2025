@@ -1,4 +1,4 @@
-"""Step 07 — Turnover and Sector Diversification Analysis.
+"""Step 04 — Turnover and Sector Diversification Analysis.
 
 Reads directly from the 40-quarter dataset (stock_returns_10year.csv).
 No PostgreSQL dependency for the main computation.
@@ -16,7 +16,7 @@ Outputs:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step07_turnover.py
+    poetry run python ../coursework_two/scripts/step04_turnover.py
 """
 
 import warnings

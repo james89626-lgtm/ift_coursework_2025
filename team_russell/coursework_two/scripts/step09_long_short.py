@@ -1,4 +1,4 @@
-"""Step 12 — Long-Short Portfolio Backtest (optional robustness test).
+"""Step 09 — Long-Short Portfolio Backtest (optional robustness test).
 
 Constructs a dollar-neutral long-short portfolio:
   LONG  Q1 (top 20% composite score) — equal weighted
@@ -21,7 +21,7 @@ Outputs:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step12_long_short.py
+    poetry run python ../coursework_two/scripts/step09_long_short.py
 """
 
 import warnings
@@ -203,7 +203,7 @@ def chart_q1_q5_grouped(ls_df: pd.DataFrame):
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
-    print("Step 12 — Long-Short Backtest (optional)")
+    print("Step 09 — Long-Short Backtest (optional)")
     raw   = load_data()
     ls_df = build_ls(raw)
 
