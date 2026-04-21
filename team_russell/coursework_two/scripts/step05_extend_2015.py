@@ -1,36 +1,35 @@
-"""Step 14 — Extend backtest to 2015 using WRDS fundamental data.
+"""Step 05 — Extend backtest to 2015 using WRDS fundamental data.
 
 Background
 ----------
-Step 13 backfilled value + quality scores for Dec 31, 2015–2024 via WRDS/Compustat.
-This step uses those scores to extend the backtest back to 2015:
+Step 04 backfilled value + quality scores for all 40 rebalance dates via WRDS/Compustat.
+This step uses those scores to build the full 40-quarter dataset:
 
   Phase 1 — Score Dec 31 dates (2015–2020)
     Value + quality already in DB.  Download yfinance prices to add:
-      - Low volatility  (252-day trailing annualised vol, inverted)
-      - Momentum        (12-1 month return)
-    Then recompute the 4-factor composite and assign quintiles.
+      - Momentum  (12-1 month return, sector-neutral z-scored)
+    Then recompute the 3-factor composite and assign quintiles.
 
   Phase 2 — Insert quarterly rebalance dates (Mar/Jun/Sep 2016–2021)
     Copy the prior Dec 31 value/quality scores to each quarterly date,
-    then download fresh prices to compute low vol + momentum for that date.
+    then download fresh prices to compute momentum for that date.
 
   Phase 3 — Compute holding-period returns (24 new quarters)
     Download entry/exit prices for each quarterly period and compute
     equal-weighted gross and net-of-cost returns by quintile.
 
-  Phase 4 — Combine with existing 16 quarters (step 11 output) and
-    regenerate performance summary + charts (10-year backtest).
+  Phase 4 — Combine with existing 16 quarters (step 04 output) and
+    save the full 40-quarter dataset.
 
 New periods added:
   2015-12-31 → 2016-03-31  …  2021-09-30 → 2021-12-31  (24 quarters)
 
-Combined with step 11's 16 quarters (2022–2025) → 40 quarters total.
+Combined with step 04's 16 quarters (2022–2025) → 40 quarters total.
 
 Usage
 -----
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step14_extend_to_2015.py
+    poetry run python ../coursework_two/scripts/step05_extend_2015.py
 """
 
 import math

@@ -1,15 +1,15 @@
-"""Step 15 — Final Chart Generation.
+"""Step 10 — Final Chart Generation.
 
 Regenerates the two primary presentation charts from saved CSV data.
-Run this after step14 to fix or refresh charts without re-running the full pipeline.
+Run this after step05 to fix or refresh charts without re-running the full pipeline.
 
 Charts produced:
-  23_10year_nav.png   — 10-year quintile NAV + Q1-Q5 spread bar (primary result)
-  21_q1_vs_q5_nav.png — Clean Q1 vs Q5 comparison with all quintiles overlaid
+  01_10year_nav.png — 10-year quintile NAV + Q1-Q5 spread bar (primary result)
+  02_q1_vs_q5.png   — Clean Q1 vs Q5 comparison with all quintiles overlaid
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step15_final_charts.py
+    poetry run python ../coursework_two/scripts/step10_final_charts.py
 """
 
 from pathlib import Path
