@@ -594,7 +594,7 @@ def compute_period_returns(eng, start_date, end_date):
         df = pd.read_sql(text("""
             SELECT TRIM(fv.symbol) AS symbol,
                    fv.quintile, fv.composite_score,
-                   fv.value_score, fv.quality_score
+                   fv.value_score, fv.quality_score, fv.momentum_score
             FROM systematic_equity.factor_values fv
             WHERE fv.period_date = :d
               AND fv.quintile IS NOT NULL
@@ -629,9 +629,10 @@ def compute_period_returns(eng, start_date, end_date):
             "start_date":      start_date,
             "end_date":        end_date,
             "quintile":        int(row["quintile"]),
-            "composite_score": _clean(row["composite_score"]),
-            "value_score":     _clean(row.get("value_score")),
-            "quality_score":   _clean(row.get("quality_score")),
+            "composite_score":  _clean(row["composite_score"]),
+            "value_score":      _clean(row.get("value_score")),
+            "quality_score":    _clean(row.get("quality_score")),
+            "momentum_score":   _clean(row.get("momentum_score")),
             "gross_return":    gross_ret,
             "net_return":      net_ret,
         })
