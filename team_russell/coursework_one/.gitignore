@@ -1,3 +1,6 @@
+# macOS
+.DS_Store
+
 # API keys and secrets — do not commit
 a_pipeline/config/conf.yaml
 b_pipeline/config/conf.yaml

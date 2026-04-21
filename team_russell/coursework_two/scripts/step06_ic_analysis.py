@@ -5,7 +5,7 @@ Produces:
   charts/02_quintile_bar_returns.png          — avg quarterly return per quintile
   charts/03_q1_q5_spread_per_period.png       — Q1-Q5 spread per quarter
   charts/04_ic_per_period.png                 — Spearman IC bar chart
-  charts/05_factor_decomposition.png          — Value / Quality / Low Vol contribution
+  charts/05_factor_decomposition.png          — Value / Quality / Momentum contribution
   charts/06_quintile_sharpe.png               — Sharpe ratio per quintile
   charts/07_return_distribution.png           — Box plot of quarterly returns per quintile
   charts/08_cumulative_nav.png                — NAV curve Q1 vs Q5 vs Benchmark
@@ -36,7 +36,7 @@ RESULTS   = BASE / "results"
 CHARTS    = BASE / "results" / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
-STOCK_CSV    = RESULTS / "stock_returns.csv"
+STOCK_CSV    = RESULTS / "stock_returns_10year.csv"
 QUINTILE_CSV = RESULTS / "quintile_returns.csv"
 SUMMARY_CSV  = RESULTS / "summary_stats.csv"
 
@@ -113,7 +113,7 @@ def chart_avg_quarterly_return():
         ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.05,
                 f"{val:.2f}%", ha="center", va="bottom", fontsize=10)
 
-    ax.set_title("Average Quarterly Net Return by Quintile\n(12 periods, net of 0.4% transaction cost)",
+    ax.set_title("Average Quarterly Net Return by Quintile\n(40 periods, net of 0.4% transaction cost)",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("Avg Quarterly Net Return (%)")
     ax.set_xlabel("Quintile (Q1 = highest factor score)")
@@ -227,7 +227,7 @@ def chart_factor_decomposition():
     """IC of each dimension score with forward returns."""
     rows = []
     for s_date, grp in stock_df.groupby("start_date"):
-        for dim in ["value_score", "quality_score", "low_vol_score"]:
+        for dim in ["value_score", "quality_score", "momentum_score"]:
             g = grp.dropna(subset=[dim, "net_return"])
             if len(g) < 10:
                 continue
@@ -237,8 +237,8 @@ def chart_factor_decomposition():
     decomp_df = pd.DataFrame(rows)
     decomp_df.to_csv(RESULTS / "factor_decomposition.csv", index=False)
 
-    dim_labels = {"value_score": "Value", "quality_score": "Quality", "low_vol_score": "Low Vol"}
-    dim_colors = {"value_score": "#4393c3", "quality_score": "#74c476", "low_vol_score": "#fd8d3c"}
+    dim_labels = {"value_score": "Value", "quality_score": "Quality", "momentum_score": "Momentum"}
+    dim_colors = {"value_score": "#4393c3", "quality_score": "#74c476", "momentum_score": "#fd8d3c"}
 
     fig, ax = plt.subplots(figsize=FIGSIZE)
     summary = decomp_df.groupby("dimension")["ic"].agg(["mean", "std"]).reset_index()
@@ -285,7 +285,7 @@ def chart_sharpe():
                 f"{val:.3f}", ha="center", va="bottom", fontsize=10)
 
     ax.axhline(1.0, color="black", linestyle="--", linewidth=0.8, label="Sharpe = 1.0")
-    ax.set_title("Annualised Sharpe Ratio by Quintile\n(net of transaction costs, 12 quarterly periods)",
+    ax.set_title("Annualised Sharpe Ratio by Quintile\n(net of transaction costs, 40 quarterly periods)",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("Sharpe Ratio")
     ax.set_xlabel("Quintile (Q1 = highest factor score)")

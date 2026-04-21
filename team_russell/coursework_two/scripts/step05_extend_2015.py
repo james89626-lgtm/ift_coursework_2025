@@ -7,9 +7,9 @@ This step uses those scores to extend the backtest back to 2015:
 
   Phase 1 — Score Dec 31 dates (2015–2020)
     Value + quality already in DB.  Download yfinance prices to add:
-      - Low volatility  (252-day trailing annualised vol, inverted)
+      - Low volatility  (252-day trailing annualised vol, inverted; stored but not in composite)
       - Momentum        (12-1 month return)
-    Then recompute the 4-factor composite and assign quintiles.
+    Then recompute the 3-factor composite (Value+Quality+Momentum) and assign quintiles.
 
   Phase 2 — Insert quarterly rebalance dates (Mar/Jun/Sep 2016–2021)
     Copy the prior Dec 31 value/quality scores to each quarterly date,
@@ -60,10 +60,11 @@ RESULTS = BASE / "results"
 CHARTS  = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
-W_VALUE    = 0.35
-W_QUALITY  = 0.35
-W_LOW_VOL  = 0.15
-W_MOMENTUM = 0.15
+# Final 3-factor composite weights: Value + Quality + Momentum
+# Low Volatility is computed and stored in DB but excluded from composite.
+W_VALUE    = 0.40
+W_QUALITY  = 0.40
+W_MOMENTUM = 0.20
 
 BATCH_SIZE  = 50
 BATCH_SLEEP = 2
@@ -319,21 +320,17 @@ def compute_momentum(all_prices, symbols, r_dt):
 
 
 def build_composite(df):
-    """Recompute 4-factor composite and assign quintiles."""
-    mask_v  = df["value_score"].notna()
-    mask_q  = df["quality_score"].notna()
-    mask_lv = df["low_vol_score"].notna()
-    mask_m  = df["momentum_score"].notna()
+    """Recompute 3-factor composite (Value + Quality + Momentum) and assign quintiles."""
+    mask_v = df["value_score"].notna()
+    mask_q = df["quality_score"].notna()
+    mask_m = df["momentum_score"].notna()
 
-    v  = df["value_score"].fillna(0.0)
-    q  = df["quality_score"].fillna(0.0)
-    lv = df["low_vol_score"].fillna(0.0)
-    m  = df["momentum_score"].fillna(0.0)
+    v = df["value_score"].fillna(0.0)
+    q = df["quality_score"].fillna(0.0)
+    m = df["momentum_score"].fillna(0.0)
 
-    num = (mask_v * W_VALUE * v + mask_q * W_QUALITY * q +
-           mask_lv * W_LOW_VOL * lv + mask_m * W_MOMENTUM * m)
-    den = (mask_v * W_VALUE + mask_q * W_QUALITY +
-           mask_lv * W_LOW_VOL + mask_m * W_MOMENTUM)
+    num = mask_v * W_VALUE * v + mask_q * W_QUALITY * q + mask_m * W_MOMENTUM * m
+    den = mask_v * W_VALUE + mask_q * W_QUALITY + mask_m * W_MOMENTUM
 
     composite_raw = pd.Series(
         np.where(den > 0, num / den, np.nan), index=df.index, dtype=float)
@@ -694,8 +691,8 @@ def make_nav_chart(all_returns):
     ax.axvspan(pd.Timestamp("2020-01-01"), pd.Timestamp("2020-06-30"),
                alpha=0.08, color="orange", label="COVID crash")
 
-    ax.set_title("4-Factor Model: 10-Year Backtest NAV by Quintile (2016–2025)\n"
-                 "35% Value + 35% Quality + 15% Low Vol + 15% Momentum  |  base = 100",
+    ax.set_title("3-Factor Model: 10-Year Backtest NAV by Quintile (2016–2025)\n"
+                 "40% Value + 40% Quality + 20% Momentum  |  base = 100",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left", fontsize=9, ncol=2)

@@ -1,4 +1,4 @@
-"""Step 8 — Add Momentum as 4th factor and recompute composite scores.
+"""Step 02 — Add Momentum as 3rd factor and recompute composite scores.
 
 Momentum definition (standard academic 12-1 month):
   momentum = (P_{t-1m} / P_{t-12m}) - 1
@@ -9,25 +9,29 @@ Momentum definition (standard academic 12-1 month):
 
   High momentum (stock went up over past year) → high score → desirable.
 
-New composite weights (Carhart 4-factor model inspired):
-  35% Value + 35% Quality + 15% Low Volatility + 15% Momentum
+Final composite weights (3-factor model):
+  40% Value + 40% Quality + 20% Momentum
+
+Note: Low Volatility was tested as a 4th factor (35/35/15/15) but removed
+after robustness testing showed it depressed IC in the 2023-2025 bull market.
+The final model uses 3 factors only.
 
 Process for each rebalance date:
   1. Download 14 months of daily prices (to cover 12m + 1m skip + buffer)
   2. Compute 12-1 month momentum for each symbol
   3. Apply sector-neutral 3-step z-scoring
-  4. Recompute composite with 35/35/15/15 weights
+  4. Recompute composite with 40/40/20 weights
   5. Update DB and save updated factor_values.csv
 
 Outputs:
-  static/factor_values_4factor.csv   — updated scores with momentum
-  results/momentum_comparison.csv    — 3-factor vs 4-factor performance
-  results/charts/12_4factor_cumulative.png
-  results/charts/13_3vs4_factor_comparison.png
+  static/factor_values_momentum.csv  — updated scores with momentum
+  results/momentum_comparison.csv    — old model vs final model performance
+  results/charts/12_final_cumulative.png
+  results/charts/13_model_comparison.png
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step8_add_momentum.py
+    poetry run python ../coursework_two/scripts/step02_add_momentum.py
 """
 
 import math
@@ -55,7 +59,7 @@ BASE    = Path(__file__).parent.parent
 RESULTS = BASE / "results"
 CHARTS  = BASE / "results" / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
-CSV_OUT = BASE / "static" / "factor_values_4factor.csv"
+CSV_OUT = BASE / "static" / "factor_values_momentum.csv"
 
 # All 13 rebalance dates
 REBALANCE_DATES = [
@@ -65,11 +69,11 @@ REBALANCE_DATES = [
     "2025-12-31",
 ]
 
-# New composite weights
-W_VALUE    = 0.35
-W_QUALITY  = 0.35
-W_LOW_VOL  = 0.15
-W_MOMENTUM = 0.15
+# Final 3-factor composite weights: Value + Quality + Momentum
+# Low Volatility was tested but removed — it depressed IC in the 2023-2025 bull market.
+W_VALUE    = 0.40
+W_QUALITY  = 0.40
+W_MOMENTUM = 0.20
 
 BATCH_SIZE  = 50
 BATCH_SLEEP = 2
@@ -224,40 +228,32 @@ def compute_momentum_for_date(engine, rebalance_date):
     df["z_momentum"]    = sector_neutral_zscore(df["momentum"], df["gics_sector"])
     df["momentum_score"] = _to_zscore(df["z_momentum"])
 
-    # Recompute composite: 35% Value + 35% Quality + 15% Low Vol + 15% Momentum
-    mask_v  = df["value_score"].notna()
-    mask_q  = df["quality_score"].notna()
-    mask_lv = df["low_vol_score"].notna()
-    mask_m  = df["momentum_score"].notna()
+    # Recompute composite: 40% Value + 40% Quality + 20% Momentum (3-factor final model)
+    mask_v = df["value_score"].notna()
+    mask_q = df["quality_score"].notna()
+    mask_m = df["momentum_score"].notna()
 
-    v  = df["value_score"].fillna(0.0)
-    q  = df["quality_score"].fillna(0.0)
-    lv = df["low_vol_score"].fillna(0.0)
-    m  = df["momentum_score"].fillna(0.0)
+    v = df["value_score"].fillna(0.0)
+    q = df["quality_score"].fillna(0.0)
+    m = df["momentum_score"].fillna(0.0)
 
-    num = (mask_v  * W_VALUE    * v  +
-           mask_q  * W_QUALITY  * q  +
-           mask_lv * W_LOW_VOL  * lv +
-           mask_m  * W_MOMENTUM * m)
-    den = (mask_v  * W_VALUE   +
-           mask_q  * W_QUALITY +
-           mask_lv * W_LOW_VOL +
-           mask_m  * W_MOMENTUM)
+    num = (mask_v * W_VALUE * v + mask_q * W_QUALITY * q + mask_m * W_MOMENTUM * m)
+    den = mask_v * W_VALUE + mask_q * W_QUALITY + mask_m * W_MOMENTUM
 
     composite_raw = pd.Series(
         np.where(den > 0, num / den, np.nan),
         index=df.index, dtype=float,
     )
-    df["composite_score_4f"] = _to_zscore(composite_raw)
+    df["composite_score_3f"] = _to_zscore(composite_raw)
 
     # Percentile + quintile
-    valid = df["composite_score_4f"].notna()
+    valid = df["composite_score_3f"].notna()
     n = valid.sum()
     pct = pd.Series(np.nan, index=df.index, dtype=float)
     if n > 0:
-        ranks = df.loc[valid, "composite_score_4f"].rank(method="average")
+        ranks = df.loc[valid, "composite_score_3f"].rank(method="average")
         pct[valid] = ranks / n
-    df["composite_percentile_4f"] = pct
+    df["composite_percentile_3f"] = pct
 
     def _q(p):
         if pd.isna(p): return None
@@ -267,9 +263,9 @@ def compute_momentum_for_date(engine, rebalance_date):
         if p >= 0.20: return 4
         return 5
 
-    df["quintile_4f"] = df["composite_percentile_4f"].apply(_q)
-    q_dist = df["quintile_4f"].value_counts().sort_index().to_dict()
-    print(f"  4-factor quintiles: {q_dist}")
+    df["quintile_3f"] = df["composite_percentile_3f"].apply(_q)
+    q_dist = df["quintile_3f"].value_counts().sort_index().to_dict()
+    print(f"  3-factor quintiles: {q_dist}")
 
     # Update DB
     update_sql = text("""
@@ -291,9 +287,9 @@ def compute_momentum_for_date(engine, rebalance_date):
             "momentum":             _clean(row["momentum"]),
             "z_momentum":           _clean(row["z_momentum"]),
             "momentum_score":       _clean(row["momentum_score"]),
-            "composite_score":      _clean(row["composite_score_4f"]),
-            "composite_percentile": _clean(row["composite_percentile_4f"]),
-            "quintile":             _clean(row["quintile_4f"]),
+            "composite_score":      _clean(row["composite_score_3f"]),
+            "composite_percentile": _clean(row["composite_percentile_3f"]),
+            "quintile":             _clean(row["quintile_3f"]),
         }
         for row in df.to_dict("records")
     ]
@@ -305,29 +301,29 @@ def compute_momentum_for_date(engine, rebalance_date):
     return df
 
 
-# ── Re-run backtest with 4-factor quintiles ───────────────────────────────────
-def compute_4factor_returns(engine):
-    """Use existing stock_returns.csv but re-match to 4-factor quintiles."""
+# ── Re-run backtest with final 3-factor quintiles ────────────────────────────
+def compute_3factor_returns(engine):
+    """Use existing stock_returns.csv but re-match to 3-factor quintiles."""
     stock_df = pd.read_csv(RESULTS / "stock_returns.csv")
     stock_df["start_date"] = pd.to_datetime(stock_df["start_date"])
 
     # Load updated quintiles from DB
     with engine.connect() as conn:
-        q4_df = pd.read_sql(text("""
+        q3_df = pd.read_sql(text("""
             SELECT TRIM(symbol) AS symbol,
                    period_date,
-                   quintile AS quintile_4f,
-                   composite_score AS composite_4f
+                   quintile AS quintile_3f,
+                   composite_score AS composite_3f
             FROM systematic_equity.factor_values
             WHERE period_date >= '2022-12-31'
               AND quintile IS NOT NULL
         """), conn)
 
-    q4_df["period_date"] = pd.to_datetime(q4_df["period_date"])
+    q3_df["period_date"] = pd.to_datetime(q3_df["period_date"])
 
     # Merge new quintiles into stock returns
     merged = stock_df.merge(
-        q4_df,
+        q3_df,
         left_on=["start_date", "symbol"],
         right_on=["period_date", "symbol"],
         how="left"
@@ -339,7 +335,7 @@ def compute_4factor_returns(engine):
         bm_gross = grp["gross_return"].mean()
         bm_net   = grp["net_return"].mean()
         for q in range(1, 6):
-            q_stocks = grp[grp["quintile_4f"] == q]
+            q_stocks = grp[grp["quintile_3f"] == q]
             if q_stocks.empty:
                 continue
             gross = q_stocks["gross_return"].mean()
@@ -377,14 +373,14 @@ def chart_4factor_cumulative(q4_quintile_df):
     ax.plot(bm_dates, bm_nav * 100, label="Benchmark", color="black",
             linewidth=1.5, linestyle="--")
 
-    ax.set_title("4-Factor Model: Cumulative NAV by Quintile (base=100)\n"
-                 "35% Value + 35% Quality + 15% Low Vol + 15% Momentum",
+    ax.set_title("3-Factor Model: Cumulative NAV by Quintile (base=100)\n"
+                 "40% Value + 40% Quality + 20% Momentum",
                  fontsize=12, fontweight="bold")
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left")
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
     fig.tight_layout()
-    path = CHARTS / "12_4factor_cumulative.png"
+    path = CHARTS / "12_final_cumulative.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     print(f"  Saved {path.name}")
@@ -404,17 +400,17 @@ def chart_3vs4_comparison(q3_df, q4_df):
         dates3 = [q3["start_date"].iloc[0]] + list(q3["end_date"])
         dates4 = [q4["start_date"].iloc[0]] + list(q4["end_date"])
 
-        ax.plot(dates3, nav3 * 100, label="3-Factor (40/40/20)",
+        ax.plot(dates3, nav3 * 100, label="Old model: V+Q+LowVol (40/40/20)",
                 color="#d73027", linewidth=2, linestyle="--")
-        ax.plot(dates4, nav4 * 100, label="4-Factor (35/35/15/15)",
+        ax.plot(dates4, nav4 * 100, label="Final model: V+Q+Momentum (40/40/20)",
                 color="#2166ac", linewidth=2)
         ax.set_title(f"{title} Portfolio NAV", fontsize=11, fontweight="bold")
         ax.set_ylabel("NAV (base 100)")
         ax.legend(fontsize=9)
         ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
 
-    fig.suptitle("3-Factor vs 4-Factor Model: Q1 and Q5 Performance\n"
-                 "Adding Momentum (15%) replaces equal split of Value/Quality weight reduction",
+    fig.suptitle("Old Model (Value+Quality+LowVol) vs Final Model (Value+Quality+Momentum)\n"
+                 "Q1 and Q5 Portfolio Performance Comparison",
                  fontsize=12, fontweight="bold")
     fig.tight_layout()
     path = CHARTS / "13_3vs4_factor_comparison.png"
@@ -443,7 +439,7 @@ def print_comparison(q3_df, q4_df):
     s4 = summarise(q4_df, "4-Factor")
 
     print("\n" + "="*70)
-    print("3-FACTOR vs 4-FACTOR MODEL COMPARISON")
+    print("OLD MODEL (V+Q+LowVol) vs FINAL MODEL (V+Q+Momentum) COMPARISON")
     print("="*70)
     print(f"\n{'Quintile':<10} {'3F Ann.Ret':>12} {'3F Sharpe':>10} {'4F Ann.Ret':>12} {'4F Sharpe':>10} {'Change':>8}")
     print("-"*65)
@@ -509,8 +505,8 @@ def print_comparison(q3_df, q4_df):
         comp.append({"quintile": q,
                      "ann_net_3factor": round(r3["ann_net"],2),
                      "sharpe_3factor":  round(r3["sharpe"],3),
-                     "ann_net_4factor": round(r4["ann_net"],2),
-                     "sharpe_4factor":  round(r4["sharpe"],3),
+                     "ann_net_final": round(r4["ann_net"],2),
+                     "sharpe_final":  round(r4["sharpe"],3),
                      "improvement":     round(r4["ann_net"]-r3["ann_net"],2)})
     pd.DataFrame(comp).to_csv(RESULTS / "momentum_comparison.csv", index=False)
     print(f"\n  Saved momentum_comparison.csv")
@@ -524,8 +520,8 @@ def main():
     for r_date in REBALANCE_DATES:
         compute_momentum_for_date(engine, r_date)
 
-    # Export 4-factor CSV
-    print(f"\nExporting 4-factor factor_values to {CSV_OUT} ...")
+    # Export updated CSV
+    print(f"\nExporting updated factor_values to {CSV_OUT} ...")
     with engine.connect() as conn:
         df = pd.read_sql(text("""
             SELECT symbol, period_date, market_cap, book_value,
@@ -547,12 +543,12 @@ def main():
     q3_df["start_date"] = pd.to_datetime(q3_df["start_date"])
     q3_df["end_date"]   = pd.to_datetime(q3_df["end_date"])
 
-    # Compute 4-factor quintile returns
-    print("\nComputing 4-factor portfolio returns...")
-    q4_df = compute_4factor_returns(engine)
+    # Compute final 3-factor quintile returns
+    print("\nComputing final 3-factor portfolio returns...")
+    q4_df = compute_3factor_returns(engine)
     q4_df["start_date"] = pd.to_datetime(q4_df["start_date"])
     q4_df["end_date"]   = pd.to_datetime(q4_df["end_date"])
-    q4_df.to_csv(RESULTS / "quintile_returns_4factor.csv", index=False)
+    q4_df.to_csv(RESULTS / "quintile_returns_3factor.csv", index=False)
 
     # Charts + comparison
     print("\nGenerating charts...")
@@ -560,7 +556,7 @@ def main():
     chart_3vs4_comparison(q3_df, q4_df)
     print_comparison(q3_df, q4_df)
 
-    print("\nAll done. 4-factor model complete.")
+    print("\nAll done. Final 3-factor model complete.")
 
 
 if __name__ == "__main__":
