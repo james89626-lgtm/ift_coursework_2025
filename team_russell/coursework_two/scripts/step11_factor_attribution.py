@@ -22,6 +22,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step12_factor_attribution.py
 """
 
+import sys
 from pathlib import Path
 import warnings
 import numpy as np
@@ -29,6 +30,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import seaborn as sns
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 
@@ -61,16 +65,13 @@ def load_data() -> pd.DataFrame:
     df["end_date"]   = pd.to_datetime(df["end_date"])
 
     # Keep only periods with complete individual factor scores
-    has_scores = df["value_score"].notna() & df["quality_score"].notna() & df["composite_score"].notna()
+    has_scores = (
+        df["value_score"].notna()
+        & df["quality_score"].notna()
+        & df["composite_score"].notna()
+        & df["momentum_score"].notna()
+    )
     df = df[has_scores].copy()
-
-    # Derive momentum score from composite
-    # composite = 0.4*value + 0.4*quality + 0.2*momentum  →  momentum = (composite - 0.4V - 0.4Q) / 0.2
-    df["momentum_score"] = (
-        df["composite_score"] - 0.4 * df["value_score"] - 0.4 * df["quality_score"]
-    ) / 0.2
-    # Winsorise derived momentum to ±3 sigma (extreme derivations are artefacts of normalization)
-    df["momentum_score"] = df["momentum_score"].clip(-3, 3)
 
     print(f"Loaded {len(df):,} stock-period observations across "
           f"{df['start_date'].nunique()} periods")
@@ -139,6 +140,9 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
         ann    = (1 + mean_q) ** 4 - 1
         vol    = std_q * np.sqrt(4)
         sharpe = (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan
+        downside = np.minimum(series, 0)
+        down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
+        sortino  = (ann - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
         cum    = (1 + series).prod() - 1
         hit    = (series > 0).mean()
         stats.append({
@@ -147,6 +151,7 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
             "Ann. Net Ret (%)": round(ann * 100, 2),
             "Ann. Vol (%)":   round(vol * 100, 2),
             "Sharpe":         round(sharpe, 3),
+            "Sortino":        round(sortino, 3),
             "Cumulative (%)": round(cum * 100, 1),
             "Hit Rate (%)":   round(hit * 100, 1),
         })
@@ -268,6 +273,34 @@ def main():
     print(f"  3F Composite Sharpe:          {composite_sharpe:.3f}")
     print(f"  Best single factor ({best_single_name[:7]}): {best_single_sharpe:.3f}")
     print(f"  Diversification benefit:      {improvement:+.3f}")
+
+    # ── Table PNG ─────────────────────────────────────────────────────────────
+    print("\nGenerating table PNG...")
+    composite_idx = stats.index[stats["Portfolio"] == "3F Composite"].tolist()
+    table_rows = [
+        [row["Portfolio"],
+         str(row["N Periods"]),
+         f"{row['Ann. Net Ret (%)']:.2f}%",
+         f"{row['Ann. Vol (%)']:.2f}%",
+         f"{row['Sharpe']:.3f}",
+         f"{row['Sortino']:.3f}",
+         f"{row['Cumulative (%)']:.1f}%",
+         f"{row['Hit Rate (%)']:.1f}%"]
+        for _, row in stats.iterrows()
+    ]
+    save_table_png(
+        headers=["Portfolio", "N Periods", "Ann. Net Ret", "Ann. Vol",
+                 "Sharpe", "Sortino", "Cumulative", "Hit Rate"],
+        rows=table_rows,
+        title=f"Factor Attribution: Single-Factor vs 3F Composite\n"
+              f"{n_periods} quarters, {start_yr} – {end_yr}  |  Equal-weighted Q1  |  "
+              f"Net of 0.4% TC  |  Diversification benefit: {improvement:+.3f} Sharpe",
+        filepath=CHARTS / "08b_factor_attribution_table.png",
+        col_widths=[2.2, 1.2, 1.6, 1.4, 1.2, 1.2, 1.5, 1.2],
+        highlight_rows=[composite_idx[0] if composite_idx else 3],
+        bold_rows=[composite_idx[0] if composite_idx else 3],
+        figsize=(13, 5),
+    )
 
 
 if __name__ == "__main__":

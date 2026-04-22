@@ -122,17 +122,16 @@ def pull_us_fundamentals_quarterly(db: wrds.Connection, tickers: list) -> pd.Dat
             fqtr        AS fiscal_quarter,
             ceqq        AS book_equity,
             epspxq      AS eps_q,
-            oancfq      AS operating_cf_q,
-            dvtq        AS dividends_q,
-            gpq         AS gross_profit_q,
+            oancfy      AS operating_cf_q,
+            dvy         AS dividends_q,
+            (saleq - cogsq) AS gross_profit_q,
             atq         AS total_assets,
             niq         AS net_income_q,
             wcapq       AS working_capital,
             dlttq       AS lt_debt,
             seqq        AS stockholders_equity,
             cshoq       AS shares_outstanding,
-            prccq       AS quarter_price,
-            sic         AS sic_code
+            prccq       AS quarter_price
         FROM comp.fundq
         WHERE tic IN ('{ticker_list}')
           AND datadate BETWEEN '2014-01-01' AND '2025-12-31'
@@ -150,10 +149,13 @@ def pull_us_fundamentals_quarterly(db: wrds.Connection, tickers: list) -> pd.Dat
 
 
 # ── TTM snapshot ─────────────────────────────────────────────────────────────
-_FLOW_COLS    = ['eps_q', 'operating_cf_q', 'dividends_q',
-                 'gross_profit_q', 'net_income_q']
-_BALANCE_COLS = ['book_equity', 'total_assets', 'working_capital',
-                 'lt_debt', 'stockholders_equity', 'shares_outstanding']
+# Truly quarterly items — sum last 4 quarters for TTM
+_QUARTERLY_FLOW_COLS = ['eps_q', 'gross_profit_q', 'net_income_q']
+# Year-to-date items (cumulative within fiscal year) — annualise latest value
+# by multiplying by (4 / fiscal_quarter_number)
+_YTD_FLOW_COLS       = ['operating_cf_q', 'dividends_q']
+_BALANCE_COLS        = ['book_equity', 'total_assets', 'working_capital',
+                        'lt_debt', 'stockholders_equity', 'shares_outstanding']
 
 
 def compute_ttm_snapshot(quarterly_df: pd.DataFrame,
@@ -163,10 +165,12 @@ def compute_ttm_snapshot(quarterly_df: pd.DataFrame,
     Steps:
       1. Apply 60-day filing lag: only quarters with
          quarter_date <= rebalance_date - 60 days are considered available.
-      2. For each company, take the most recent 4 quarters.
-      3. Flow items: sum the 4 quarters (TTM). If fewer than 4 are available
-         but at least MIN_QUARTERS_TTM, annualise proportionally (× 4/n).
-      4. Balance-sheet items: use the latest quarter's value directly.
+      2. For each company, take the most recent available quarter.
+      3. Quarterly flow items (eps, gross profit, net income):
+         sum last 4 quarters for TTM; annualise proportionally if fewer available.
+      4. YTD flow items (operating CF, dividends — stored cumulative in comp.fundq):
+         annualise latest quarter's YTD value by × (4 / fiscal_quarter).
+      5. Balance-sheet items: use the latest quarter's value directly.
 
     Returns a DataFrame with one row per company, ready for compute_metrics().
     """
@@ -178,7 +182,7 @@ def compute_ttm_snapshot(quarterly_df: pd.DataFrame,
 
     rows = []
     for symbol, grp in available.groupby('symbol'):
-        grp  = grp.sort_values('quarter_date')
+        grp   = grp.sort_values('quarter_date')
         last4 = grp.tail(4)
 
         if len(last4) < MIN_QUARTERS_TTM:
@@ -189,23 +193,31 @@ def compute_ttm_snapshot(quarterly_df: pd.DataFrame,
             'symbol':         symbol,
             'latest_quarter': latest['quarter_date'],
             'quarter_price':  latest['quarter_price'],
-            'sic_code':       latest['sic_code'],
         }
 
         # Balance sheet — most recent snapshot
         for col in _BALANCE_COLS:
             row[col] = latest[col]
 
-        # TTM — sum available non-null quarters; annualise if partial
+        # Quarterly flow items — sum last 4 quarters (TTM)
         n = len(last4)
-        for col in _FLOW_COLS:
+        for col in _QUARTERLY_FLOW_COLS:
             vals = last4[col].dropna()
             if vals.empty:
                 row[col] = np.nan
             elif n == 4:
-                row[col] = vals.sum()              # true TTM
+                row[col] = vals.sum()
             else:
                 row[col] = vals.sum() * (4.0 / n)  # partial TTM annualised
+
+        # YTD flow items — annualise latest cumulative value by fiscal quarter
+        fqtr = latest.get('fiscal_quarter', np.nan)
+        for col in _YTD_FLOW_COLS:
+            val = latest[col]
+            if pd.isna(val) or pd.isna(fqtr) or float(fqtr) <= 0:
+                row[col] = np.nan
+            else:
+                row[col] = float(val) * (4.0 / float(fqtr))
 
         rows.append(row)
 
@@ -445,7 +457,7 @@ def compute_scores(df: pd.DataFrame) -> pd.DataFrame:
     quality_metrics = ['gpa', 'roa', 'wca', 'ltde']
 
     for m in value_metrics + quality_metrics:
-        col        = df[m].replace([np.inf, -np.inf], np.nan)
+        col        = pd.to_numeric(df[m], errors='coerce').replace([np.inf, -np.inf], np.nan)
         df[f'z_{m}'] = zscore_factor(col, df['gics_sector'])
 
     df['value_score']   = df[[f'z_{m}' for m in value_metrics]].mean(axis=1)
@@ -545,24 +557,7 @@ def main():
 
     # ── Connect to WRDS ───────────────────────────────────────────────────────
     print("\nConnecting to WRDS ...")
-    pgpass    = os.path.expanduser("~/.pgpass")
-    wrds_user = None
-    if os.path.exists(pgpass):
-        with open(pgpass) as f:
-            for line in f:
-                line = line.strip()
-                if 'wrds' in line.lower():
-                    parts = line.split(':')
-                    if len(parts) >= 4:
-                        wrds_user = parts[3]
-                        break
-    if not wrds_user:
-        raise RuntimeError(
-            "WRDS username not found in ~/.pgpass. "
-            "Run:  python -c \"import wrds; wrds.Connection()\"  interactively first."
-        )
-
-    db = wrds.Connection(wrds_username=wrds_user)
+    db = wrds.Connection()
 
     # ── Pull raw data ─────────────────────────────────────────────────────────
     us_quarterly = pull_us_fundamentals_quarterly(db, us_tickers)
@@ -602,9 +597,10 @@ def main():
             universe[['symbol', 'gics_sector']], on='symbol', how='left'
         )
 
-        # Filter: exclude financials (SIC 6000-6999) and loss-making companies
-        snapshot['sic_code'] = pd.to_numeric(snapshot['sic_code'], errors='coerce')
-        is_financial = (snapshot['sic_code'] >= 6000) & (snapshot['sic_code'] <= 6999)
+        # Filter: exclude financials (GICS sector) and loss-making companies
+        is_financial = snapshot['gics_sector'].str.lower().str.contains(
+            'financ', na=False
+        )
         is_loss      = snapshot['eps'].fillna(-1) <= 0
         eligible     = snapshot[~is_financial & ~is_loss].copy()
 

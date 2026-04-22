@@ -8,7 +8,13 @@ results/momentum_comparison.csv
 results/factor_decomposition.csv
 results/long_short_returns.csv
 results/summary_stats.csv
+results/scoreweight_comparison.csv
 static/factor_values*.csv
+
+# Score-weighting experiment (exploratory, not part of production pipeline)
+scripts/test_score_weighting.py
+scripts/test_sw_full_analysis.py
+results/charts/sw_*.png
 
 # macOS
 .DS_Store

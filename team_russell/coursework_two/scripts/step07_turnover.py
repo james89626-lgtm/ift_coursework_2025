@@ -19,6 +19,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step05_turnover.py
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -28,6 +29,9 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from sqlalchemy import create_engine, text
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 sns.set_theme(style="whitegrid", palette="muted", font_scale=1.05)
@@ -237,7 +241,7 @@ def main():
             wq1 = s["w_q1"].mean()
             wu  = s["w_universe"].mean()
             wa  = avg_active[sector]
-            flag = "  ◄ LARGE" if abs(wa) > 3 else ""
+            flag = "  << LARGE" if abs(wa) > 3 else ""
             print(f"  {sector:<33} {wq1:>7.1f}%  {wu:>8.1f}%  {wa:>7.1f}%{flag}")
 
     # ── Charts ────────────────────────────────────────────────────────────────
@@ -245,6 +249,50 @@ def main():
     chart_turnover(to_df)
     if sector_map:
         chart_sector_weights(sec_df)
+
+    # ── Table PNGs ────────────────────────────────────────────────────────────
+    print("Generating table PNGs...")
+
+    # Turnover per-period table
+    to_rows = [
+        [f"{r.from_date.strftime('%Y-%m-%d')} → {r.to_date.strftime('%Y-%m-%d')}",
+         str(r.exits), str(r.entries), str(r.stays), f"{r.turnover_rate:.1f}%"]
+        for r in to_df.itertuples()
+    ]
+    save_table_png(
+        headers=["Transition", "Exits", "Entries", "Stays", "Turnover"],
+        rows=to_rows,
+        title=f"Q1 Turnover per Rebalance — 39 transitions\n"
+              f"Avg {avg_to:.1f}%/qtr  |  Implied annual ~{ann_to:.0f}%  |  "
+              f"Min {min_to:.1f}%  Max {max_to:.1f}%",
+        filepath=CHARTS / "06b_turnover_table.png",
+        col_widths=[3.5, 1, 1, 1, 1.2],
+        figsize=(11, 14),
+        fontsize=8,
+    )
+
+    # Sector active weights table
+    if sector_map:
+        sec_rows = []
+        for sector in avg_active.index:
+            s   = sec_df[sec_df["sector"] == sector]
+            wq1 = s["w_q1"].mean()
+            wu  = s["w_universe"].mean()
+            wa  = avg_active[sector]
+            flag = "Large" if abs(wa) > 3 else ""
+            sec_rows.append([sector, f"{wq1:.1f}%", f"{wu:.1f}%",
+                             f"{wa:+.1f}%", flag])
+        large_idx = [i for i, r in enumerate(sec_rows) if r[4] == "Large"]
+        save_table_png(
+            headers=["Sector", "Avg Q1 Wt", "Avg Universe Wt", "Active Wt", "Flag"],
+            rows=sec_rows,
+            title="Average Sector Active Weights: Q1 vs EW Universe\n"
+                  "Averaged across 40 quarters  |  Positive = overweight in Q1",
+            filepath=CHARTS / "07b_sector_weights_table.png",
+            col_widths=[3.5, 1.4, 1.8, 1.4, 1],
+            highlight_rows=large_idx,
+            figsize=(11, 6),
+        )
 
     print(f"\nSaved: turnover.csv, sector_weights.csv")
 

@@ -24,6 +24,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step12_long_short.py
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -32,6 +33,9 @@ import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 
@@ -111,11 +115,14 @@ def ann_stats(series: pd.Series) -> dict:
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
     sharpe  = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+    downside = np.minimum(series, 0)
+    down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
+    sortino  = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
     nav     = (1 + series).cumprod()
     peak    = nav.cummax()
     max_dd  = ((peak - nav) / peak).max()
     return {"ann_ret": ann_ret, "ann_vol": ann_vol, "sharpe": sharpe,
-            "hit_rate": (series > 0).mean(), "max_dd": max_dd}
+            "sortino": sortino, "hit_rate": (series > 0).mean(), "max_dd": max_dd}
 
 
 # ── Charts ────────────────────────────────────────────────────────────────────
@@ -162,7 +169,8 @@ def chart_ls_per_period(ls_df: pd.DataFrame):
     ax.text(0.98, 0.97,
             f"Works: {wins}/{len(ls_df)} quarters\n"
             f"Ann. Return: {s['ann_ret']*100:.2f}%\n"
-            f"Sharpe: {s['sharpe']:.3f}",
+            f"Sharpe: {s['sharpe']:.3f}\n"
+            f"Sortino: {s['sortino']:.3f}",
             transform=ax.transAxes, ha="right", va="top", fontsize=9,
             bbox=dict(boxstyle="round,pad=0.4", facecolor="white", alpha=0.9))
     ax.set_title("Long-Short Return per Quarter\n"
@@ -215,11 +223,11 @@ def main():
     print("LONG-SHORT vs LONG-ONLY COMPARISON")
     print(f"{'='*65}")
     print(f"\n{'Strategy':<25} {'Ann.Return':>12} {'Ann.Vol':>10} {'Sharpe':>8} "
-          f"{'HitRate':>9} {'MaxDD':>8}")
-    print("-"*75)
+          f"{'Sortino':>8} {'HitRate':>9} {'MaxDD':>8}")
+    print("-"*85)
     for label, s in [("Long-Short (Q1-Q5)", s_ls), ("Long-Only Q1", s_lo)]:
         print(f"  {label:<23} {s['ann_ret']*100:>10.2f}%  {s['ann_vol']*100:>8.2f}%  "
-              f"{s['sharpe']:>8.3f}  {s['hit_rate']*100:>7.1f}%  "
+              f"{s['sharpe']:>8.3f}  {s['sortino']:>8.3f}  {s['hit_rate']*100:>7.1f}%  "
               f"{s['max_dd']*100:>6.2f}%")
 
     print(f"\nLong-Short period detail:")
@@ -243,6 +251,63 @@ def main():
     chart_ls_cumulative(ls_df)
     chart_ls_per_period(ls_df)
     chart_q1_q5_grouped(ls_df)
+
+    # ── Table PNGs ────────────────────────────────────────────────────────────
+    print("Generating table PNGs...")
+
+    # Summary comparison table
+    summary_rows = []
+    for label, s in [("Long-Short (Q1 long, Q5 short)", s_ls),
+                     ("Long-Only Q1",                   s_lo)]:
+        summary_rows.append([
+            label,
+            f"{s['ann_ret']*100:.2f}%",
+            f"{s['ann_vol']*100:.2f}%",
+            f"{s['sharpe']:.3f}",
+            f"{s['sortino']:.3f}",
+            f"{s['hit_rate']*100:.1f}%",
+            f"{s['max_dd']*100:.2f}%",
+        ])
+    save_table_png(
+        headers=["Strategy", "Ann. Return", "Ann. Vol", "Sharpe",
+                 "Sortino", "Hit Rate", "Max Drawdown"],
+        rows=summary_rows,
+        title="Long-Short vs Long-Only Q1 — Performance Summary\n"
+              f"40 quarters, Dec 2015–Dec 2025  |  L/S works in "
+              f"{(ls_df['ls_return'] > 0).sum()}/{len(ls_df)} quarters  |  "
+              f"Net of TC + 0.5% p.a. borrow on short",
+        filepath=CHARTS / "10b_long_short_summary_table.png",
+        col_widths=[3.2, 1.4, 1.3, 1.1, 1.1, 1.2, 1.5],
+        highlight_rows=[1],   # Long-Only Q1
+        bold_rows=[1],
+        figsize=(12, 3.5),
+    )
+
+    # Per-period detail table
+    detail_rows = []
+    for _, row in ls_df.iterrows():
+        result = "OK" if row["ls_return"] > 0 else "FAIL"
+        detail_rows.append([
+            f"{row['start_date'].strftime('%Y-%m-%d')} → {row['end_date'].strftime('%Y-%m-%d')}",
+            f"{row['q1_gross']*100:.2f}%",
+            f"{row['q5_gross']*100:.2f}%",
+            f"{row['ls_return']*100:.2f}%",
+            result,
+        ])
+    ok_idx   = [i for i, r in enumerate(detail_rows) if r[4] == "OK"]
+    fail_idx = [i for i, r in enumerate(detail_rows) if r[4] == "FAIL"]
+    save_table_png(
+        headers=["Period", "Q1 Gross", "Q5 Gross", "L-S Net", "Result"],
+        rows=detail_rows,
+        title="Long-Short Return per Quarter\n"
+              "Long Q1 (gross) − Short Q5 (gross) − TC − Borrow Cost",
+        filepath=CHARTS / "10c_long_short_detail_table.png",
+        col_widths=[3.5, 1.2, 1.2, 1.2, 0.9],
+        highlight_rows=ok_idx,
+        figsize=(10, 14),
+        fontsize=8,
+    )
+
     print(f"\nAll long-short results saved to {RESULTS}")
 
 

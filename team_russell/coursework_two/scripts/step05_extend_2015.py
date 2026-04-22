@@ -68,20 +68,23 @@ W_MOMENTUM = 0.20
 
 BATCH_SIZE  = 50
 BATCH_SLEEP = 2
-TC_RT       = 0.004          # 0.4% round-trip transaction cost
+TC_RT            = 0.004   # 0.4% round-trip transaction cost
+RISK_FREE_ANNUAL = 0.0214  # mean annualised 3-month T-bill yield Dec 2015–Dec 2025
 WINSOR_LO   = 0.05
 WINSOR_HI   = 0.95
 SMALL_SECTOR_MIN = 5
 MIN_DAYS    = 20             # minimum trading days for price series
 
-# Dec 31 dates with WRDS fundamentals (already in DB from step13)
+# Dec 31 dates with WRDS fundamentals (already in DB from step04)
 DEC_DATES = [
     "2015-12-31", "2016-12-31", "2017-12-31",
     "2018-12-31", "2019-12-31", "2020-12-31",
+    "2021-12-31", "2022-12-31", "2023-12-31", "2024-12-31",
 ]
 
 # Quarterly rebalance dates to CREATE (copy Dec fundamentals + fresh vol/mom)
-# Key: which Dec date supplies the value/quality scores
+# Key: which Dec date supplies the value/quality scores (EU stocks only;
+# US stocks already have quarterly fundamentals from step04)
 QUARTERLY_MAP = {
     "2015-12-31": ["2016-03-31", "2016-06-30", "2016-09-30"],
     "2016-12-31": ["2017-03-31", "2017-06-30", "2017-09-30"],
@@ -89,9 +92,13 @@ QUARTERLY_MAP = {
     "2018-12-31": ["2019-03-31", "2019-06-30", "2019-09-30"],
     "2019-12-31": ["2020-03-31", "2020-06-30", "2020-09-30"],
     "2020-12-31": ["2021-03-31", "2021-06-30", "2021-09-30"],
+    "2021-12-31": ["2022-03-31", "2022-06-30", "2022-09-30"],
+    "2022-12-31": ["2023-03-31", "2023-06-30", "2023-09-30"],
+    "2023-12-31": ["2024-03-31", "2024-06-30", "2024-09-30"],
+    "2024-12-31": ["2025-03-31", "2025-06-30", "2025-09-30"],
 }
 
-# All new holding periods (24 quarters: 2016 Q1 → 2021 Q4)
+# All holding periods (40 quarters: Dec 2015 → Sep 2025)
 NEW_PERIODS = [
     ("2015-12-31", "2016-03-31"), ("2016-03-31", "2016-06-30"),
     ("2016-06-30", "2016-09-30"), ("2016-09-30", "2016-12-31"),
@@ -105,6 +112,14 @@ NEW_PERIODS = [
     ("2020-06-30", "2020-09-30"), ("2020-09-30", "2020-12-31"),
     ("2020-12-31", "2021-03-31"), ("2021-03-31", "2021-06-30"),
     ("2021-06-30", "2021-09-30"), ("2021-09-30", "2021-12-31"),
+    ("2021-12-31", "2022-03-31"), ("2022-03-31", "2022-06-30"),
+    ("2022-06-30", "2022-09-30"), ("2022-09-30", "2022-12-31"),
+    ("2022-12-31", "2023-03-31"), ("2023-03-31", "2023-06-30"),
+    ("2023-06-30", "2023-09-30"), ("2023-09-30", "2023-12-31"),
+    ("2023-12-31", "2024-03-31"), ("2024-03-31", "2024-06-30"),
+    ("2024-06-30", "2024-09-30"), ("2024-09-30", "2024-12-31"),
+    ("2024-12-31", "2025-03-31"), ("2025-03-31", "2025-06-30"),
+    ("2025-06-30", "2025-09-30"), ("2025-09-30", "2025-12-31"),
 ]
 
 
@@ -319,15 +334,30 @@ def compute_momentum(all_prices, symbols, r_dt):
     return mom_map
 
 
+def _normalise_01(s: pd.Series) -> pd.Series:
+    """Min-max normalise a series to [0, 1], ignoring NaN."""
+    mn, mx = s.min(), s.max()
+    if mx > mn:
+        return (s - mn) / (mx - mn)
+    return pd.Series(0.5, index=s.index)
+
+
 def build_composite(df):
-    """Recompute 3-factor composite (Value + Quality + Momentum) and assign quintiles."""
+    """Recompute 3-factor composite (Value + Quality + Momentum) and assign quintiles.
+
+    All three component scores are normalised to [0, 1] before combining so that
+    the stated weights (40/40/20) reflect actual contribution to the composite.
+    value_score and quality_score from step04 are already [0, 1]; momentum_score
+    is a z-score and must be normalised here to the same scale.
+    """
     mask_v = df["value_score"].notna()
     mask_q = df["quality_score"].notna()
     mask_m = df["momentum_score"].notna()
 
-    v = df["value_score"].fillna(0.0)
-    q = df["quality_score"].fillna(0.0)
-    m = df["momentum_score"].fillna(0.0)
+    # Normalise all three to [0, 1] so weights are meaningful
+    v = _normalise_01(df["value_score"].fillna(df["value_score"].median()))
+    q = _normalise_01(df["quality_score"].fillna(df["quality_score"].median()))
+    m = _normalise_01(df["momentum_score"].fillna(df["momentum_score"].median()))
 
     num = mask_v * W_VALUE * v + mask_q * W_QUALITY * q + mask_m * W_MOMENTUM * m
     den = mask_v * W_VALUE + mask_q * W_QUALITY + mask_m * W_MOMENTUM
@@ -568,7 +598,7 @@ def compute_period_returns(eng, start_date, end_date):
         df = pd.read_sql(text("""
             SELECT TRIM(fv.symbol) AS symbol,
                    fv.quintile, fv.composite_score,
-                   fv.value_score, fv.quality_score
+                   fv.value_score, fv.quality_score, fv.momentum_score
             FROM systematic_equity.factor_values fv
             WHERE fv.period_date = :d
               AND fv.quintile IS NOT NULL
@@ -606,6 +636,7 @@ def compute_period_returns(eng, start_date, end_date):
             "composite_score": _clean(row["composite_score"]),
             "value_score":     _clean(row.get("value_score")),
             "quality_score":   _clean(row.get("quality_score")),
+            "momentum_score":  _clean(row.get("momentum_score")),
             "gross_return":    gross_ret,
             "net_return":      net_ret,
         })
@@ -652,12 +683,16 @@ def print_summary(all_returns):
         std = qd["net_return"].std(ddof=1)
         ann = (1 + avg) ** 4 - 1
         ann_vol = std * np.sqrt(4)
-        sharpe  = ann / ann_vol if ann_vol > 0 else np.nan
+        sharpe  = (ann - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
         print(f"  Q{q}: {ann:+.2%} p.a.  vol={ann_vol:.2%}  Sharpe={sharpe:.3f}")
 
-    q1d = all_returns[all_returns["quintile"] == 1]["net_return"]
-    q5d = all_returns[all_returns["quintile"] == 5]["net_return"]
-    spread_mean = (q1d.values - q5d.values[:len(q1d)]).mean()
+    # Compute period-level Q1-Q5 spread (mean return per quintile per period)
+    q1_period = (all_returns[all_returns["quintile"] == 1]
+                 .groupby("start_date")["net_return"].mean())
+    q5_period = (all_returns[all_returns["quintile"] == 5]
+                 .groupby("start_date")["net_return"].mean())
+    common = q1_period.index.intersection(q5_period.index)
+    spread_mean = (q1_period[common] - q5_period[common]).mean()
     print(f"  Avg Q1-Q5 spread: {spread_mean:+.2%}/quarter")
 
 
@@ -840,17 +875,7 @@ def main():
     print("PHASE 4: Combining all results")
     print("="*55)
 
-    # Load existing extended returns (step 11 output: 2022–2025)
-    existing_path = RESULTS / "stock_returns_extended.csv"
-    if existing_path.exists():
-        existing = pd.read_csv(existing_path)
-        existing["start_date"] = pd.to_datetime(existing["start_date"])
-        existing["end_date"]   = pd.to_datetime(existing["end_date"])
-    else:
-        existing = pd.DataFrame()
-        print("  Warning: stock_returns_extended.csv not found — using new periods only")
-
-    all_returns = (pd.concat([new_returns, existing], ignore_index=True)
+    all_returns = (new_returns
                    .sort_values(["start_date", "symbol"])
                    .reset_index(drop=True))
     all_returns.to_csv(RESULTS / "stock_returns_10year.csv", index=False)

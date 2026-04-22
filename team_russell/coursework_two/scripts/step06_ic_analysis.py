@@ -13,6 +13,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step06_ic_analysis.py
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -20,6 +21,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 
@@ -118,16 +122,21 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
         q_df = df[df["quintile"] == q]
         # Average net return per period (one observation per period = EW portfolio)
         period_net = q_df.groupby("start_date")["net_return"].mean()
-        ann_ret  = (1 + period_net.mean()) ** 4 - 1   # arithmetic mean annualisation
+        ann_ret  = (1 + period_net.mean()) ** 4 - 1
         ann_vol  = period_net.std(ddof=1) * np.sqrt(4)
         sharpe   = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+        # Sortino: downside deviation = RMS of returns below zero, annualised
+        downside = np.minimum(period_net, 0)
+        down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
+        sortino  = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
         hit_rate = (period_net > 0).mean()
         rows.append({
-            "quintile":    q,
-            "n_periods":   len(period_net),
-            "ann_ret_pct": ann_ret * 100,
-            "ann_vol_pct": ann_vol * 100,
-            "sharpe":      sharpe,
+            "quintile":     q,
+            "n_periods":    len(period_net),
+            "ann_ret_pct":  ann_ret * 100,
+            "ann_vol_pct":  ann_vol * 100,
+            "sharpe":       sharpe,
+            "sortino":      sortino,
             "hit_rate_pct": hit_rate * 100,
         })
     perf = pd.DataFrame(rows)
@@ -141,14 +150,15 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
     icir     = mean_ic / std_ic if std_ic > 0 else np.nan
     hit_ic   = (ic_df["ic"] > 0).mean()
 
-    print("\n" + "=" * 75)
+    print("\n" + "=" * 85)
     print("PERFORMANCE SUMMARY TABLE (for report)  — 40 quarters, Dec 2015–Dec 2025")
-    print("=" * 75)
-    print(f"\n{'Quintile':<10} {'Ann.Return%':>12} {'Ann.Vol%':>10} {'Sharpe':>8} {'HitRate%':>10}")
-    print("-" * 55)
+    print("=" * 85)
+    print(f"\n{'Quintile':<10} {'Ann.Return%':>12} {'Ann.Vol%':>10} {'Sharpe':>8} {'Sortino':>8} {'HitRate%':>10}")
+    print("-" * 65)
     for _, row in perf.iterrows():
         print(f"  Q{int(row['quintile'])}      {row['ann_ret_pct']:>10.2f}%  "
-              f"{row['ann_vol_pct']:>8.2f}%  {row['sharpe']:>8.3f}  {row['hit_rate_pct']:>8.1f}%")
+              f"{row['ann_vol_pct']:>8.2f}%  {row['sharpe']:>8.3f}  "
+              f"{row['sortino']:>8.3f}  {row['hit_rate_pct']:>8.1f}%")
     print(f"  Q1-Q5    {spread:>10.2f}%")
 
     print(f"\nIC Analysis (Spearman, composite score vs. forward gross returns):")
@@ -160,6 +170,71 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
     print()
 
 
+# ── Table PNGs ────────────────────────────────────────────────────────────────
+def save_performance_table_png(df: pd.DataFrame, ic_df: pd.DataFrame):
+    """Quintile performance summary as PNG."""
+    rows_data = []
+    for q in range(1, 6):
+        q_df = df[df["quintile"] == q]
+        period_net = q_df.groupby("start_date")["net_return"].mean()
+        ann_ret  = (1 + period_net.mean()) ** 4 - 1
+        ann_vol  = period_net.std(ddof=1) * np.sqrt(4)
+        sharpe   = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+        downside = np.minimum(period_net, 0)
+        down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
+        sortino  = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+        hit_rate = (period_net > 0).mean()
+        rows_data.append([
+            f"Q{q}",
+            f"{ann_ret*100:.2f}%",
+            f"{ann_vol*100:.2f}%",
+            f"{sharpe:.3f}",
+            f"{sortino:.3f}",
+            f"{hit_rate*100:.1f}%",
+        ])
+
+    # Q1-Q5 spread row
+    q1_net = df[df["quintile"]==1].groupby("start_date")["net_return"].mean()
+    q5_net = df[df["quintile"]==5].groupby("start_date")["net_return"].mean()
+    spread = ((1 + q1_net.mean())**4 - 1) - ((1 + q5_net.mean())**4 - 1)
+    rows_data.append(["Q1 − Q5", f"{spread*100:.2f}%", "—", "—", "—", "—"])
+
+    save_table_png(
+        headers=["Quintile", "Ann. Return", "Ann. Vol", "Sharpe", "Sortino", "Hit Rate"],
+        rows=rows_data,
+        title="Quintile Performance Summary  (40 quarters, Dec 2015–Dec 2025)\n"
+              "Net of 0.4% TC  |  Rf = 2.14% p.a.",
+        filepath=CHARTS / "03b_performance_summary_table.png",
+        col_widths=[1.2, 1.5, 1.4, 1.2, 1.2, 1.2],
+        highlight_rows=[0],   # Q1
+        bold_rows=[0, 5],     # Q1 and spread
+    )
+
+    # IC summary table
+    mean_ic = ic_df["ic"].mean()
+    std_ic  = ic_df["ic"].std(ddof=1)
+    icir    = mean_ic / std_ic if std_ic > 0 else np.nan
+    hit_ic  = (ic_df["ic"] > 0).mean()
+    sig     = ic_df["significant"].sum()
+
+    ic_rows = [
+        ["Mean IC",            f"{mean_ic*100:.3f}%"],
+        ["IC Std Dev",         f"{std_ic*100:.3f}%"],
+        ["IC IR (Mean/Std)",   f"{icir:.4f}"],
+        ["Hit Rate (IC > 0)",  f"{hit_ic*100:.1f}%  ({(ic_df['ic']>0).sum()}/{len(ic_df)})"],
+        ["Significant (p<.05)", f"{sig}/{len(ic_df)} periods"],
+    ]
+    save_table_png(
+        headers=["Metric", "Value"],
+        rows=ic_rows,
+        title="IC Analysis — Spearman ρ(composite score, forward return)\n"
+              "40 quarters, Dec 2015–Dec 2025",
+        filepath=CHARTS / "03c_ic_summary_table.png",
+        col_widths=[2.5, 1.8],
+        figsize=(7, 4),
+    )
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     print("Step 06 — IC Analysis (40 quarters)")
@@ -167,7 +242,8 @@ def main():
     ic_df = compute_ic(df)
     chart_ic(ic_df)
     print_performance_table(df, ic_df)
-    print(f"  Done. Chart saved to {CHARTS}/03_ic_per_period.png")
+    save_performance_table_png(df, ic_df)
+    print(f"  Done. Charts saved to {CHARTS}/")
 
 
 if __name__ == "__main__":

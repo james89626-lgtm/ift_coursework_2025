@@ -21,3 +21,17 @@ poetry.lock
 # Environment variables
 .env
 .pgpass
+
+# PostgreSQL data directory
+postgres-data/
+
+# One-off helper / migration scripts
+team_russell/coursework_one/migrate_schema.py
+team_russell/coursework_one/check_results.py
+team_russell/coursework_one/db_check.py
+team_russell/coursework_one/db_summary.py
+
+# Root-level working documents
+CW1.ipynb
+report.docx
+new strategy explanation.docx

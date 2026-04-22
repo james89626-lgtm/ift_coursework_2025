@@ -23,6 +23,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step09_benchmark.py
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -32,6 +33,10 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import yfinance as yf
+from scipy import stats as scipy_stats
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 
@@ -155,14 +160,58 @@ def build_comparison(q1_df: pd.DataFrame, index_prices: dict) -> pd.DataFrame:
 
 
 # ── Summary stats ─────────────────────────────────────────────────────────────
+def jensen_alpha(portfolio: pd.Series, benchmark: pd.Series) -> dict:
+    """Compute Jensen's Alpha via OLS regression of excess returns.
+
+    Model: (R_p - Rf) = α + β(R_m - Rf) + ε
+
+    Alpha is the CAPM intercept — return unexplained by market exposure.
+    Beta measures sensitivity to the benchmark.
+    Both portfolio and benchmark must be quarterly net returns (same index).
+
+    Returns alpha annualised as (1 + α_quarterly)^4 - 1.
+    """
+    rf_q = RISK_FREE_ANNUAL / 4   # quarterly risk-free rate
+
+    # Align series and drop any periods where either is NaN
+    df = pd.DataFrame({"rp": portfolio, "rm": benchmark}).dropna()
+    if len(df) < 4:
+        return {"alpha": np.nan, "beta": np.nan, "t_alpha": np.nan,
+                "p_alpha": np.nan, "r_squared": np.nan}
+
+    y = df["rp"] - rf_q          # portfolio excess return (quarterly)
+    x = df["rm"] - rf_q          # benchmark excess return (quarterly)
+
+    slope, intercept, r, p_r, _ = scipy_stats.linregress(x, y)
+    n   = len(y)
+    se  = np.sqrt(((y - (intercept + slope * x)) ** 2).sum() / (n - 2) /
+                  ((x - x.mean()) ** 2).sum())
+    t_alpha = intercept / se if se > 0 else np.nan
+    p_alpha = 2 * scipy_stats.t.sf(abs(t_alpha), df=n - 2) if not np.isnan(t_alpha) else np.nan
+
+    alpha_annual = (1 + intercept) ** 4 - 1
+
+    return {
+        "alpha":     alpha_annual,
+        "beta":      slope,
+        "t_alpha":   t_alpha,
+        "p_alpha":   p_alpha,
+        "r_squared": r ** 2,
+    }
+
+
 def ann_stats(series: pd.Series) -> dict:
     avg = series.mean()
     std = series.std(ddof=1)
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
     sharpe  = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+    downside = np.minimum(series, 0)
+    down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
+    sortino  = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
     cum     = (1 + series).prod() - 1
-    return {"ann_ret": ann_ret, "ann_vol": ann_vol, "sharpe": sharpe, "cum": cum}
+    return {"ann_ret": ann_ret, "ann_vol": ann_vol, "sharpe": sharpe,
+            "sortino": sortino, "cum": cum}
 
 
 # ── Charts ────────────────────────────────────────────────────────────────────
@@ -187,10 +236,10 @@ def chart_nav_comparison(comp_df: pd.DataFrame):
         ax.plot(dates, nav * 100, label=label, color=color,
                 linewidth=lw, linestyle=ls)
 
-    # Shade 2022 bear market
-    ax.axvspan(comp_df["start_date"].iloc[0],
+    # Shade 2022 bear market (Jan 2022 – Dec 2022)
+    ax.axvspan(pd.Timestamp("2022-01-01"),
                pd.Timestamp("2022-12-31"),
-               alpha=0.07, color="#d73027", label="2022 bear market")
+               alpha=0.12, color="#d73027", label="2022 bear market")
     ax.axhline(100, color="grey", linewidth=0.5, linestyle="--")
 
     ax.set_title("Cumulative NAV: Q1 Strategy vs Market Benchmarks (base=100)\n"
@@ -235,18 +284,19 @@ def chart_alpha_per_period(comp_df: pd.DataFrame):
                 bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.9))
 
         ax.set_ylabel(f"Q1 − {name} (%)")
-        ax.set_title(f"Q1 Alpha vs {name}")
+        ax.set_title(f"Q1 Excess Return vs {name}  (per quarter)")
         ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.1f%%'))
 
-        # Shade 2022
+        # Shade 2022 bear market
         ax.axvspan(-0.5, 3.5, alpha=0.07, color="#d73027")
 
     axes[-1].set_xticks(range(len(comp_df)))
     axes[-1].set_xticklabels(labels, rotation=35, ha="right", fontsize=9)
 
-    fig.suptitle("Q1 Quarterly Alpha vs Benchmarks\n"
+    fig.suptitle("Q1 Quarterly Excess Return vs Benchmarks\n"
+                 "(Note: Jensen's Alpha requires β-adjustment — see terminal output)\n"
                  "Blue = outperformed, Red = underperformed | Shading = 2022 bear market",
-                 fontsize=12, fontweight="bold")
+                 fontsize=11, fontweight="bold")
     fig.tight_layout()
     path = CHARTS / "05_benchmark_alpha.png"
     fig.savefig(path, dpi=150)
@@ -275,8 +325,8 @@ def main():
     print("PERFORMANCE COMPARISON: Q1 vs MARKET BENCHMARKS (Dec 2015 – Dec 2025)")
     print(f"{'='*72}")
     print(f"\n{'Strategy':<22} {'Ann.Return':>12} {'Ann.Vol':>10} {'Sharpe':>8} "
-          f"{'4yr Cum':>10}")
-    print("-"*65)
+          f"{'Sortino':>8} {'4yr Cum':>10}")
+    print("-"*75)
 
     for col, label in strategies:
         if col not in comp_df.columns:
@@ -284,24 +334,43 @@ def main():
         s = ann_stats(comp_df[col].dropna())
         print(f"  {label:<20} {s['ann_ret']*100:>10.2f}%  "
               f"{s['ann_vol']*100:>8.2f}%  {s['sharpe']:>8.3f}  "
-              f"{s['cum']*100:>8.2f}%")
+              f"{s['sortino']:>8.3f}  {s['cum']*100:>8.2f}%")
 
-    # Alpha vs each benchmark
-    print(f"\n{'='*72}")
-    print("Q1 ALPHA vs BENCHMARKS (annualised)")
-    print(f"{'='*72}")
+    # Jensen's Alpha vs each benchmark
+    print(f"\n{'='*80}")
+    print("Q1 JENSEN'S ALPHA vs BENCHMARKS")
+    print("Model: (R_Q1 - Rf) = α + β(R_m - Rf) + ε   |   Rf = 2.14% p.a. (quarterly)")
+    print(f"{'='*80}")
+    print(f"\n{'Benchmark':<22} {'α (Jensen)':>12} {'β':>7} {'t(α)':>8} "
+          f"{'p(α)':>8} {'R²':>7} {'Excess Ret':>12} {'Beats':>8}")
+    print("-" * 88)
 
-    q1_stats = ann_stats(comp_df["q1_net"])
     for col, label in strategies[1:]:
         if col not in comp_df.columns:
             continue
-        bm_stats = ann_stats(comp_df[col].dropna())
-        alpha = q1_stats["ann_ret"] - bm_stats["ann_ret"]
-        # Per-quarter alpha hit rate
-        qtr_alpha = comp_df["q1_net"] - comp_df[col]
-        hit = (qtr_alpha > 0).sum()
-        print(f"  vs {label:<18} alpha={alpha*100:>+7.2f}% p.a.  "
-              f"beats in {hit}/{len(qtr_alpha)} quarters")
+        bm_series = comp_df[col].dropna()
+        # Align Q1 to benchmark's available periods
+        aligned = comp_df[["q1_net", col]].dropna()
+        ja = jensen_alpha(aligned["q1_net"], aligned[col])
+
+        # Excess return (kept for reference)
+        q1_ann  = ann_stats(comp_df["q1_net"].dropna())["ann_ret"]
+        bm_ann  = ann_stats(bm_series)["ann_ret"]
+        excess  = q1_ann - bm_ann
+
+        qtr_diff = aligned["q1_net"] - aligned[col]
+        hit      = (qtr_diff > 0).sum()
+        n        = len(qtr_diff)
+
+        sig = "*" if ja["p_alpha"] < 0.05 else ("†" if ja["p_alpha"] < 0.10 else "")
+        print(f"  {label:<20} {ja['alpha']*100:>+10.2f}%{sig}  "
+              f"{ja['beta']:>6.3f}  {ja['t_alpha']:>7.2f}  "
+              f"{ja['p_alpha']:>7.3f}  {ja['r_squared']:>6.3f}  "
+              f"{excess*100:>+10.2f}%  {hit}/{n}")
+
+    print("\n  * p<0.05   † p<0.10")
+    print("  Jensen's Alpha: return above what CAPM predicts given β to each benchmark.")
+    print("  Excess Return:  raw annualised return difference (shown for reference).")
 
     # ── Period detail ─────────────────────────────────────────────────────────
     print(f"\n{'='*72}")
@@ -320,10 +389,72 @@ def main():
               f"{q1:>5.2f}%  {spy:>5.2f}%  {acwi:>5.2f}%  "
               f"{q1-spy:>+6.2f}%  {q1-acwi:>+6.2f}%{tag}")
 
-    # ── Chart ─────────────────────────────────────────────────────────────────
+    # ── Charts ────────────────────────────────────────────────────────────────
     print("\nGenerating chart...")
     chart_nav_comparison(comp_df)
     chart_alpha_per_period(comp_df)
+
+    # ── Table PNGs ────────────────────────────────────────────────────────────
+    print("Generating table PNGs...")
+
+    # Performance comparison table
+    perf_rows = []
+    for col, label in strategies:
+        if col not in comp_df.columns:
+            continue
+        s = ann_stats(comp_df[col].dropna())
+        perf_rows.append([label,
+                          f"{s['ann_ret']*100:.2f}%",
+                          f"{s['ann_vol']*100:.2f}%",
+                          f"{s['sharpe']:.3f}",
+                          f"{s['sortino']:.3f}",
+                          f"{s['cum']*100:.1f}%"])
+    save_table_png(
+        headers=["Strategy", "Ann. Return", "Ann. Vol", "Sharpe", "Sortino", "Cumulative"],
+        rows=perf_rows,
+        title="Performance Comparison: Q1 vs Market Benchmarks\n"
+              "40 quarters, Dec 2015–Dec 2025  |  Net of 0.4% TC  |  Rf = 2.14% p.a.",
+        filepath=CHARTS / "04b_performance_table.png",
+        col_widths=[2.5, 1.5, 1.4, 1.2, 1.2, 1.4],
+        highlight_rows=[0],   # Q1 Strategy
+        bold_rows=[0],
+        figsize=(11, 5),
+    )
+
+    # Jensen's Alpha table
+    ja_rows = []
+    for col, label in strategies[1:]:
+        if col not in comp_df.columns:
+            continue
+        aligned = comp_df[["q1_net", col]].dropna()
+        ja = jensen_alpha(aligned["q1_net"], aligned[col])
+        q1_ann = ann_stats(comp_df["q1_net"].dropna())["ann_ret"]
+        bm_ann = ann_stats(comp_df[col].dropna())["ann_ret"]
+        excess = q1_ann - bm_ann
+        beat   = (aligned["q1_net"] - aligned[col]).gt(0).sum()
+        sig    = "*" if ja["p_alpha"] < 0.05 else ("†" if ja["p_alpha"] < 0.10 else "")
+        ja_rows.append([
+            label,
+            f"{ja['alpha']*100:+.2f}%{sig}",
+            f"{ja['beta']:.3f}",
+            f"{ja['t_alpha']:.2f}",
+            f"{ja['p_alpha']:.3f}",
+            f"{ja['r_squared']:.3f}",
+            f"{excess*100:+.2f}%",
+            f"{beat}/{len(aligned)}",
+        ])
+    save_table_png(
+        headers=["Benchmark", "Jensen's α", "β", "t(α)", "p(α)", "R²",
+                 "Excess Ret", "Beats"],
+        rows=ja_rows,
+        title="Jensen's Alpha: Q1 vs Benchmarks\n"
+              "Model: (R_Q1 − Rf) = α + β(R_m − Rf) + ε  |  * p<0.05  † p<0.10",
+        filepath=CHARTS / "04c_jensens_alpha_table.png",
+        col_widths=[2.2, 1.4, 0.9, 0.9, 0.9, 0.9, 1.4, 1.0],
+        footnote="Jensen's Alpha = return above CAPM prediction given β to benchmark. "
+                 "Excess Return (raw difference) shown for reference.",
+        figsize=(13, 4),
+    )
 
     print(f"\nSaved to {RESULTS}")
 

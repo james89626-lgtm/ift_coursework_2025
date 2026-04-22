@@ -20,6 +20,7 @@ Usage:
     poetry run python ../coursework_two/scripts/step06_buffer_zone.py
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -28,6 +29,9 @@ import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 sns.set_theme(style="whitegrid", palette="muted", font_scale=1.05)
@@ -276,6 +280,29 @@ def main():
 
     print("\nGenerating chart...")
     chart(orig_to, buf_to, orig_ret, buf_ret)
+
+    # ── Table PNG ─────────────────────────────────────────────────────────────
+    avg_o = orig_to["turnover_rate"].mean()
+    avg_b = buf_to["turnover_rate"].mean()
+    ann_o = (1 - (1 - avg_o/100)**4) * 100
+    ann_b = (1 - (1 - avg_b/100)**4) * 100
+    table_rows = [
+        ("Avg quarterly turnover",  f"{avg_o:.1f}%",                   f"{avg_b:.1f}%",                   f"{avg_b-avg_o:+.1f}pp"),
+        ("Implied annual turnover", f"~{ann_o:.0f}%",                  f"~{ann_b:.0f}%",                  f"{ann_b-ann_o:+.0f}pp"),
+        ("Ann. net return",         f"{s_orig['ann_return']*100:.2f}%", f"{s_buf['ann_return']*100:.2f}%", f"{(s_buf['ann_return']-s_orig['ann_return'])*100:+.2f}pp"),
+        ("Ann. volatility",         f"{s_orig['ann_vol']*100:.2f}%",    f"{s_buf['ann_vol']*100:.2f}%",    f"{(s_buf['ann_vol']-s_orig['ann_vol'])*100:+.2f}pp"),
+        ("Sharpe ratio",            f"{s_orig['sharpe']:.3f}",          f"{s_buf['sharpe']:.3f}",          f"{s_buf['sharpe']-s_orig['sharpe']:+.3f}"),
+    ]
+    save_table_png(
+        headers=["Metric", "Original Q1", "Buffered Q1 (15/25)", "Change"],
+        rows=[list(r) for r in table_rows],
+        title="Buffer Zone Comparison: Original vs Buffered Q1\n"
+              "Entry threshold: top 15%  |  Exit threshold: top 25%  |  40 quarters",
+        filepath=CHARTS / "05b_buffer_comparison_table.png",
+        col_widths=[2.5, 1.5, 2.0, 1.3],
+        highlight_rows=[2, 4],   # ann return and Sharpe
+        figsize=(10, 4),
+    )
 
 
 if __name__ == "__main__":
