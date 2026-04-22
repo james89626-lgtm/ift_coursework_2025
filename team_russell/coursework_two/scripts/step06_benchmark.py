@@ -320,10 +320,10 @@ def main():
     # Jensen's Alpha vs each benchmark
     print(f"\n{'='*80}")
     print("Q1 JENSEN'S ALPHA vs BENCHMARKS")
-    print("Model: (R_Q1 - Rf) = α + β(R_m - Rf) + ε   |   Rf = 2.14% p.a. (quarterly)")
+    print("Model: (R_Q1 - Rf) = a + b(R_m - Rf) + e   |   Rf = 2.14% p.a. (quarterly)")
     print(f"{'='*80}")
-    print(f"\n{'Benchmark':<22} {'α (Jensen)':>12} {'β':>7} {'t(α)':>8} "
-          f"{'p(α)':>8} {'R²':>7} {'Excess Ret':>12} {'Beats':>8}")
+    print(f"\n{'Benchmark':<22} {'a (Jensen)':>12} {'b':>7} {'t(a)':>8} "
+          f"{'p(a)':>8} {'R^2':>7} {'Excess Ret':>12} {'Beats':>8}")
     print("-" * 88)
 
     for col, label in strategies[1:]:
@@ -343,14 +343,14 @@ def main():
         hit      = (qtr_diff > 0).sum()
         n        = len(qtr_diff)
 
-        sig = "*" if ja["p_alpha"] < 0.05 else ("†" if ja["p_alpha"] < 0.10 else "")
+        sig = "*" if ja["p_alpha"] < 0.05 else ("+" if ja["p_alpha"] < 0.10 else "")
         print(f"  {label:<20} {ja['alpha']*100:>+10.2f}%{sig}  "
               f"{ja['beta']:>6.3f}  {ja['t_alpha']:>7.2f}  "
               f"{ja['p_alpha']:>7.3f}  {ja['r_squared']:>6.3f}  "
               f"{excess*100:>+10.2f}%  {hit}/{n}")
 
-    print("\n  * p<0.05   † p<0.10")
-    print("  Jensen's Alpha: return above what CAPM predicts given β to each benchmark.")
+    print("\n  * p<0.05   + p<0.10")
+    print("  Jensen's Alpha: return above what CAPM predicts given beta to each benchmark.")
     print("  Excess Return:  raw annualised return difference (shown for reference).")
 
     # ── Period detail ─────────────────────────────────────────────────────────
@@ -364,8 +364,8 @@ def main():
         q1   = r["q1_net"] * 100
         spy  = r.get("SPY_net", np.nan) * 100
         acwi = r.get("ACWI_net", np.nan) * 100
-        tag = " ← BEAR" if r["start_date"].year == 2022 else ""
-        print(f"  {r['start_date'].strftime('%Y-%m-%d')} → "
+        tag = " [BEAR]" if r["start_date"].year == 2022 else ""
+        print(f"  {r['start_date'].strftime('%Y-%m-%d')} -> "
               f"{r['end_date'].strftime('%Y-%m-%d')}  "
               f"{q1:>5.2f}%  {spy:>5.2f}%  {acwi:>5.2f}%  "
               f"{q1-spy:>+6.2f}%  {q1-acwi:>+6.2f}%{tag}")

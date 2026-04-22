@@ -668,7 +668,7 @@ def print_summary(all_returns):
         spread = q1 - q5
         works  = spread > 0
         works_list.append(works)
-        tick = "✓" if works else "✗"
+        tick = "OK" if works else "--"
         period_str = f"{str(s)[:10]} → {str(e)[:10]}"
         print(f"  {period_str:<31} {q1:>6.2%}  {q5:>6.2%}  {spread:>7.2%}  "
               f"{bm:>6.2%}  {tick}")

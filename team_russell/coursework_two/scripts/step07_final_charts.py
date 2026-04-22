@@ -174,7 +174,7 @@ def main():
     print("Loading 10-year stock returns...")
     df = load_returns()
     print(f"  {len(df):,} rows | {df['start_date'].nunique()} periods | "
-          f"{df['start_date'].min().date()} → {df['end_date'].max().date()}")
+          f"{df['start_date'].min().date()} -> {df['end_date'].max().date()}")
 
     print("Generating charts...")
     chart_10year_nav(df)
