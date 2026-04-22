@@ -1,4 +1,4 @@
-"""Step 09 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
+"""Step 06 — Benchmark Comparison: Q1 vs S&P 500, MSCI World, MSCI ACWI, EW Universe.
 
 Adds proper market index benchmarks alongside the internal equal-weighted universe
 benchmark used in earlier steps.
@@ -20,7 +20,7 @@ Outputs:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step09_benchmark.py
+    poetry run python ../coursework_two/scripts/step06_benchmark.py
 """
 
 import sys
@@ -49,25 +49,6 @@ TC_RT = 0.004
 
 # Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
 RISK_FREE_ANNUAL = 0.0214
-
-PERIODS = [
-    ("2021-12-31", "2022-03-31"),
-    ("2022-03-31", "2022-06-30"),
-    ("2022-06-30", "2022-09-30"),
-    ("2022-09-30", "2022-12-31"),
-    ("2022-12-31", "2023-03-31"),
-    ("2023-03-31", "2023-06-30"),
-    ("2023-06-30", "2023-09-30"),
-    ("2023-09-30", "2023-12-31"),
-    ("2023-12-31", "2024-03-31"),
-    ("2024-03-31", "2024-06-30"),
-    ("2024-06-30", "2024-09-30"),
-    ("2024-09-30", "2024-12-31"),
-    ("2024-12-31", "2025-03-31"),
-    ("2025-03-31", "2025-06-30"),
-    ("2025-06-30", "2025-09-30"),
-    ("2025-09-30", "2025-12-31"),
-]
 
 BENCHMARKS = {
     "SPY":  "S&P 500",

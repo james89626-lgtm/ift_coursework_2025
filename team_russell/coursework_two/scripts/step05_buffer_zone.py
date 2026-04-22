@@ -1,4 +1,4 @@
-"""Step 06 — Buffer Zone Turnover Constraint (Robustness Test).
+"""Step 05 — Buffer Zone Turnover Constraint (Robustness Test).
 
 Reads directly from the 40-quarter dataset (stock_returns_10year.csv).
 No PostgreSQL dependency.
@@ -17,7 +17,7 @@ Outputs:
 
 Usage:
     cd team_russell/coursework_one
-    poetry run python ../coursework_two/scripts/step06_buffer_zone.py
+    poetry run python ../coursework_two/scripts/step05_buffer_zone.py
 """
 
 import sys
