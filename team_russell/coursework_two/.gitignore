@@ -16,7 +16,10 @@ scripts/test_score_weighting.py
 scripts/test_sw_full_analysis.py
 results/charts/sw_*.png
 
-# macOS
+# Environment / cache
 .DS_Store
 __pycache__/
 *.pyc
+.pytest_cache/
+.coverage
+htmlcov/

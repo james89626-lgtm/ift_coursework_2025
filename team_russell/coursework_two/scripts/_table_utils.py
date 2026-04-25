@@ -14,15 +14,13 @@ Usage in any pipeline script:
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-import numpy as np
 
 
-HEADER_COLOR  = "#2166ac"   # blue
-HEADER_TEXT   = "white"
-ALT_ROW_COLOR = "#eef2f7"   # light blue-grey
-HIGH_COLOR    = "#fff3cd"   # amber highlight for key rows
-BORDER_COLOR  = "#cccccc"
+HEADER_COLOR = "#2166ac"  # blue
+HEADER_TEXT = "white"
+ALT_ROW_COLOR = "#eef2f7"  # light blue-grey
+HIGH_COLOR = "#fff3cd"  # amber highlight for key rows
+BORDER_COLOR = "#cccccc"
 
 
 def save_table_png(
@@ -31,8 +29,8 @@ def save_table_png(
     title: str,
     filepath: Path,
     col_widths: list = None,
-    highlight_rows: list = None,   # 0-based row indices to highlight amber
-    bold_rows: list = None,        # 0-based row indices to bold
+    highlight_rows: list = None,  # 0-based row indices to highlight amber
+    bold_rows: list = None,  # 0-based row indices to bold
     footnote: str = None,
     figsize: tuple = None,
     fontsize: int = 10,
@@ -57,7 +55,7 @@ def save_table_png(
     n_cols = len(headers)
 
     highlight_rows = set(highlight_rows or [])
-    bold_rows      = set(bold_rows      or [])
+    bold_rows = set(bold_rows or [])
 
     # Auto figure size: wider for more columns, taller for more rows
     if figsize is None:
@@ -95,7 +93,7 @@ def save_table_png(
 
     # ── Style data rows ───────────────────────────────────────────────────────
     for i, row in enumerate(rows):
-        tbl_row = i + 1   # +1 because row 0 is header
+        tbl_row = i + 1  # +1 because row 0 is header
         for j in range(n_cols):
             cell = tbl[tbl_row, j]
             cell.set_edgecolor(BORDER_COLOR)
@@ -111,13 +109,20 @@ def save_table_png(
                 cell.set_text_props(fontweight="bold")
 
     # ── Title ─────────────────────────────────────────────────────────────────
-    ax.set_title(title, fontsize=12, fontweight="bold", pad=14,
-                 loc="center", color="#222222")
+    ax.set_title(title, fontsize=12, fontweight="bold", pad=14, loc="center", color="#222222")
 
     # ── Footnote ─────────────────────────────────────────────────────────────
     if footnote:
-        fig.text(0.5, 0.01, footnote, ha="center", va="bottom",
-                 fontsize=8, color="#555555", style="italic")
+        fig.text(
+            0.5,
+            0.01,
+            footnote,
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            color="#555555",
+            style="italic",
+        )
 
     fig.tight_layout(pad=0.5)
     fig.savefig(filepath, dpi=150, bbox_inches="tight", facecolor="white")

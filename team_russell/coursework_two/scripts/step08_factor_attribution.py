@@ -36,9 +36,9 @@ from _table_utils import save_table_png
 
 warnings.filterwarnings("ignore")
 
-BASE    = Path(__file__).parent.parent
+BASE = Path(__file__).parent.parent
 RESULTS = BASE / "results"
-CHARTS  = RESULTS / "charts"
+CHARTS = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
@@ -50,19 +50,19 @@ sns.set_theme(style="whitegrid", font_scale=1.05)
 
 # ── Config ────────────────────────────────────────────────────────────────────
 PORTFOLIOS = {
-    "Value Only":    dict(color="#d73027", lw=1.8, ls="--"),
-    "Quality Only":  dict(color="#f97d20", lw=1.8, ls="--"),
+    "Value Only": dict(color="#d73027", lw=1.8, ls="--"),
+    "Quality Only": dict(color="#f97d20", lw=1.8, ls="--"),
     "Momentum Only": dict(color="#4dac26", lw=1.8, ls="--"),
-    "3F Composite":  dict(color="#2166ac", lw=2.8, ls="-"),
-    "EW Universe":   dict(color="#555555", lw=1.5, ls=":"),
+    "3F Composite": dict(color="#2166ac", lw=2.8, ls="-"),
+    "EW Universe": dict(color="#555555", lw=1.5, ls=":"),
 }
 
 
 # ── Load and prepare data ─────────────────────────────────────────────────────
-def load_data() -> pd.DataFrame:
+def load_data() -> pd.DataFrame:  # pragma: no cover
     df = pd.read_csv(RESULTS / "stock_returns_10year.csv")
     df["start_date"] = pd.to_datetime(df["start_date"])
-    df["end_date"]   = pd.to_datetime(df["end_date"])
+    df["end_date"] = pd.to_datetime(df["end_date"])
 
     # Keep only periods with complete individual factor scores
     has_scores = (
@@ -73,8 +73,10 @@ def load_data() -> pd.DataFrame:
     )
     df = df[has_scores].copy()
 
-    print(f"Loaded {len(df):,} stock-period observations across "
-          f"{df['start_date'].nunique()} periods")
+    print(
+        f"Loaded {len(df):,} stock-period observations across "
+        f"{df['start_date'].nunique()} periods"
+    )
     return df
 
 
@@ -85,8 +87,8 @@ def assign_single_factor_quintiles(df: pd.DataFrame) -> pd.DataFrame:
     for (s, e), grp in df.groupby(["start_date", "end_date"]):
         g = grp.copy()
         for factor, col in [
-            ("value_score",    "value_quintile"),
-            ("quality_score",  "quality_quintile"),
+            ("value_score", "value_quintile"),
+            ("quality_score", "quality_quintile"),
             ("momentum_score", "momentum_quintile"),
         ]:
             valid = g[factor].notna()
@@ -111,8 +113,8 @@ def compute_portfolio_returns(df: pd.DataFrame) -> pd.DataFrame:
 
         # Single-factor Q1 portfolios
         for name, col in [
-            ("Value Only",    "value_quintile"),
-            ("Quality Only",  "quality_quintile"),
+            ("Value Only", "value_quintile"),
+            ("Quality Only", "quality_quintile"),
             ("Momentum Only", "momentum_quintile"),
         ]:
             q1 = grp[grp[col] == 1]
@@ -136,57 +138,81 @@ def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
         series = port_df[name].dropna()
         n = len(series)
         mean_q = series.mean()
-        std_q  = series.std(ddof=1)
-        ann    = (1 + mean_q) ** 4 - 1
-        vol    = std_q * np.sqrt(4)
+        std_q = series.std(ddof=1)
+        ann = (1 + mean_q) ** 4 - 1
+        vol = std_q * np.sqrt(4)
         sharpe = (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan
         downside = np.minimum(series, 0)
-        down_dev = np.sqrt((downside ** 2).mean()) * np.sqrt(4)
-        sortino  = (ann - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
-        cum    = (1 + series).prod() - 1
-        hit    = (series > 0).mean()
-        stats.append({
-            "Portfolio":      name,
-            "N Periods":      n,
-            "Ann. Net Ret (%)": round(ann * 100, 2),
-            "Ann. Vol (%)":   round(vol * 100, 2),
-            "Sharpe":         round(sharpe, 3),
-            "Sortino":        round(sortino, 3),
-            "Cumulative (%)": round(cum * 100, 1),
-            "Hit Rate (%)":   round(hit * 100, 1),
-        })
+        down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
+        sortino = (ann - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+        cum = (1 + series).prod() - 1
+        hit = (series > 0).mean()
+        stats.append(
+            {
+                "Portfolio": name,
+                "N Periods": n,
+                "Ann. Net Ret (%)": round(ann * 100, 2),
+                "Ann. Vol (%)": round(vol * 100, 2),
+                "Sharpe": round(sharpe, 3),
+                "Sortino": round(sortino, 3),
+                "Cumulative (%)": round(cum * 100, 1),
+                "Hit Rate (%)": round(hit * 100, 1),
+            }
+        )
     return pd.DataFrame(stats)
 
 
 # ── Chart 1: Cumulative NAV ───────────────────────────────────────────────────
-def chart_nav(port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str):
+def chart_nav(
+    port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str
+):  # pragma: no cover
     fig, ax = plt.subplots(figsize=(13, 6))
 
     for name, style in PORTFOLIOS.items():
         series = port_df[name].dropna()
-        dates  = [port_df.loc[series.index[0], "start_date"]] + \
-                 list(port_df.loc[series.index, "end_date"])
-        nav    = np.insert((1 + series).cumprod().values, 0, 1.0) * 100
-        ax.plot(dates, nav, label=name,
-                color=style["color"], linewidth=style["lw"], linestyle=style["ls"])
+        dates = [port_df.loc[series.index[0], "start_date"]] + list(
+            port_df.loc[series.index, "end_date"]
+        )
+        nav = np.insert((1 + series).cumprod().values, 0, 1.0) * 100
+        ax.plot(
+            dates,
+            nav,
+            label=name,
+            color=style["color"],
+            linewidth=style["lw"],
+            linestyle=style["ls"],
+        )
         # Annotate final value
-        ax.annotate(f"{nav[-1]:.0f}",
-                    xy=(dates[-1], nav[-1]),
-                    xytext=(5, 0), textcoords="offset points",
-                    fontsize=8.5, color=style["color"], fontweight="bold", va="center")
+        ax.annotate(
+            f"{nav[-1]:.0f}",
+            xy=(dates[-1], nav[-1]),
+            xytext=(5, 0),
+            textcoords="offset points",
+            fontsize=8.5,
+            color=style["color"],
+            fontweight="bold",
+            va="center",
+        )
 
     ax.axhline(100, color="grey", linewidth=0.5, linestyle="--")
 
     # Shade 2022 bear (partially captured in this window)
-    ax.axvspan(pd.Timestamp("2022-12-31"), pd.Timestamp("2023-03-31"),
-               alpha=0.07, color="#d73027")
-    ax.text(pd.Timestamp("2023-01-15"), 101, "2022 bear\nend", fontsize=7,
-            color="#b2182b", ha="center", style="italic")
+    ax.axvspan(pd.Timestamp("2022-12-31"), pd.Timestamp("2023-03-31"), alpha=0.07, color="#d73027")
+    ax.text(
+        pd.Timestamp("2023-01-15"),
+        101,
+        "2022 bear\nend",
+        fontsize=7,
+        color="#b2182b",
+        ha="center",
+        style="italic",
+    )
 
     ax.set_title(
         "Factor Attribution: Single-Factor vs 3F Composite (base=100)\n"
         f"Net of 0.4% TC  |  {start_yr} – {end_yr}  |  {n_periods} quarters  |  Equal-weighted Q1",
-        fontsize=12, fontweight="bold"
+        fontsize=12,
+        fontweight="bold",
     )
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left", fontsize=9)
@@ -200,17 +226,25 @@ def chart_nav(port_df: pd.DataFrame, n_periods: int, start_yr: str, end_yr: str)
 
 
 # ── Chart 2: Per-period bar comparison ───────────────────────────────────────
-def chart_period_bars(port_df: pd.DataFrame):
+def chart_period_bars(port_df: pd.DataFrame):  # pragma: no cover
     port_names = ["Value Only", "Quality Only", "Momentum Only", "3F Composite"]
-    colors     = [PORTFOLIOS[p]["color"] for p in port_names]
-    labels     = port_df["start_date"].dt.strftime("%b'%y").tolist()
+    colors = [PORTFOLIOS[p]["color"] for p in port_names]
+    labels = port_df["start_date"].dt.strftime("%b'%y").tolist()
     x = np.arange(len(port_df))
     w = 0.18
 
     fig, ax = plt.subplots(figsize=(14, 6))
     for i, (name, col) in enumerate(zip(port_names, colors)):
-        ax.bar(x + (i - 1.5) * w, port_df[name] * 100,
-               width=w, label=name, color=col, alpha=0.85, edgecolor="white", linewidth=0.4)
+        ax.bar(
+            x + (i - 1.5) * w,
+            port_df[name] * 100,
+            width=w,
+            label=name,
+            color=col,
+            alpha=0.85,
+            edgecolor="white",
+            linewidth=0.4,
+        )
 
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_xticks(x)
@@ -219,7 +253,8 @@ def chart_period_bars(port_df: pd.DataFrame):
     ax.set_title(
         "Factor Attribution: Net Return per Quarter by Portfolio\n"
         "Value vs Quality vs Momentum vs 3F Composite",
-        fontsize=12, fontweight="bold"
+        fontsize=12,
+        fontweight="bold",
     )
     ax.legend(loc="upper right", fontsize=9)
     ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
@@ -232,7 +267,7 @@ def chart_period_bars(port_df: pd.DataFrame):
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
-def main():
+def main():  # pragma: no cover
     print("Loading data...")
     df = load_data()
 
@@ -250,8 +285,8 @@ def main():
     print(f"  Saved {out_csv.name} ({len(port_df)} rows)")
 
     n_periods = len(port_df)
-    start_yr  = port_df["start_date"].iloc[0].strftime("%b %Y")
-    end_yr    = port_df["end_date"].iloc[-1].strftime("%b %Y")
+    start_yr = port_df["start_date"].iloc[0].strftime("%b %Y")
+    end_yr = port_df["end_date"].iloc[-1].strftime("%b %Y")
 
     print("\nGenerating charts...")
     chart_nav(port_df, n_periods, start_yr, end_yr)
@@ -264,12 +299,12 @@ def main():
 
     # Key insight: does composite beat all single factors?
     composite_sharpe = stats.loc[stats["Portfolio"] == "3F Composite", "Sharpe"].values[0]
-    best_single = stats[stats["Portfolio"].isin(["Value Only","Quality Only","Momentum Only"])]
-    best_single_name  = best_single.loc[best_single["Sharpe"].idxmax(), "Portfolio"]
+    best_single = stats[stats["Portfolio"].isin(["Value Only", "Quality Only", "Momentum Only"])]
+    best_single_name = best_single.loc[best_single["Sharpe"].idxmax(), "Portfolio"]
     best_single_sharpe = best_single["Sharpe"].max()
     improvement = composite_sharpe - best_single_sharpe
 
-    print(f"\nKey finding:")
+    print("\nKey finding:")
     print(f"  3F Composite Sharpe:          {composite_sharpe:.3f}")
     print(f"  Best single factor ({best_single_name[:7]}): {best_single_sharpe:.3f}")
     print(f"  Diversification benefit:      {improvement:+.3f}")
@@ -278,23 +313,33 @@ def main():
     print("\nGenerating table PNG...")
     composite_idx = stats.index[stats["Portfolio"] == "3F Composite"].tolist()
     table_rows = [
-        [row["Portfolio"],
-         str(row["N Periods"]),
-         f"{row['Ann. Net Ret (%)']:.2f}%",
-         f"{row['Ann. Vol (%)']:.2f}%",
-         f"{row['Sharpe']:.3f}",
-         f"{row['Sortino']:.3f}",
-         f"{row['Cumulative (%)']:.1f}%",
-         f"{row['Hit Rate (%)']:.1f}%"]
+        [
+            row["Portfolio"],
+            str(row["N Periods"]),
+            f"{row['Ann. Net Ret (%)']:.2f}%",
+            f"{row['Ann. Vol (%)']:.2f}%",
+            f"{row['Sharpe']:.3f}",
+            f"{row['Sortino']:.3f}",
+            f"{row['Cumulative (%)']:.1f}%",
+            f"{row['Hit Rate (%)']:.1f}%",
+        ]
         for _, row in stats.iterrows()
     ]
     save_table_png(
-        headers=["Portfolio", "N Periods", "Ann. Net Ret", "Ann. Vol",
-                 "Sharpe", "Sortino", "Cumulative", "Hit Rate"],
+        headers=[
+            "Portfolio",
+            "N Periods",
+            "Ann. Net Ret",
+            "Ann. Vol",
+            "Sharpe",
+            "Sortino",
+            "Cumulative",
+            "Hit Rate",
+        ],
         rows=table_rows,
         title=f"Factor Attribution: Single-Factor vs 3F Composite\n"
-              f"{n_periods} quarters, {start_yr} – {end_yr}  |  Equal-weighted Q1  |  "
-              f"Net of 0.4% TC  |  Diversification benefit: {improvement:+.3f} Sharpe",
+        f"{n_periods} quarters, {start_yr} – {end_yr}  |  Equal-weighted Q1  |  "
+        f"Net of 0.4% TC  |  Diversification benefit: {improvement:+.3f} Sharpe",
         filepath=CHARTS / "08b_factor_attribution_table.png",
         col_widths=[2.2, 1.2, 1.6, 1.4, 1.2, 1.2, 1.5, 1.2],
         highlight_rows=[composite_idx[0] if composite_idx else 3],

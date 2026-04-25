@@ -52,34 +52,40 @@ warnings.filterwarnings("ignore")
 sns.set_theme(style="whitegrid", palette="muted", font_scale=1.05)
 
 # ── Config ────────────────────────────────────────────────────────────────────
-PG = dict(host="localhost", port=5439, user="postgres",
-          password="postgres", database="fift")
+PG = dict(host="localhost", port=5439, user="postgres", password="postgres", database="fift")
 
-BASE    = Path(__file__).parent.parent
+BASE = Path(__file__).parent.parent
 RESULTS = BASE / "results"
-CHARTS  = RESULTS / "charts"
+CHARTS = RESULTS / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 # Final 3-factor composite weights: Value + Quality + Momentum
 # Low Volatility is computed and stored in DB but excluded from composite.
-W_VALUE    = 0.40
-W_QUALITY  = 0.40
-W_MOMENTUM = 0.20
+W_VALUE = 0.35
+W_QUALITY = 0.35
+W_MOMENTUM = 0.30
 
-BATCH_SIZE  = 50
+BATCH_SIZE = 50
 BATCH_SLEEP = 2
-TC_RT            = 0.004   # 0.4% round-trip transaction cost
+TC_RT = 0.004  # 0.4% round-trip transaction cost
 RISK_FREE_ANNUAL = 0.0214  # mean annualised 3-month T-bill yield Dec 2015–Dec 2025
-WINSOR_LO   = 0.05
-WINSOR_HI   = 0.95
+WINSOR_LO = 0.05
+WINSOR_HI = 0.95
 SMALL_SECTOR_MIN = 5
-MIN_DAYS    = 20             # minimum trading days for price series
+MIN_DAYS = 20  # minimum trading days for price series
 
 # Dec 31 dates with WRDS fundamentals (already in DB from step04)
 DEC_DATES = [
-    "2015-12-31", "2016-12-31", "2017-12-31",
-    "2018-12-31", "2019-12-31", "2020-12-31",
-    "2021-12-31", "2022-12-31", "2023-12-31", "2024-12-31",
+    "2015-12-31",
+    "2016-12-31",
+    "2017-12-31",
+    "2018-12-31",
+    "2019-12-31",
+    "2020-12-31",
+    "2021-12-31",
+    "2022-12-31",
+    "2023-12-31",
+    "2024-12-31",
 ]
 
 # Quarterly rebalance dates to CREATE (copy Dec fundamentals + fresh vol/mom)
@@ -100,33 +106,55 @@ QUARTERLY_MAP = {
 
 # All holding periods (40 quarters: Dec 2015 → Sep 2025)
 NEW_PERIODS = [
-    ("2015-12-31", "2016-03-31"), ("2016-03-31", "2016-06-30"),
-    ("2016-06-30", "2016-09-30"), ("2016-09-30", "2016-12-31"),
-    ("2016-12-31", "2017-03-31"), ("2017-03-31", "2017-06-30"),
-    ("2017-06-30", "2017-09-30"), ("2017-09-30", "2017-12-31"),
-    ("2017-12-31", "2018-03-31"), ("2018-03-31", "2018-06-30"),
-    ("2018-06-30", "2018-09-30"), ("2018-09-30", "2018-12-31"),
-    ("2018-12-31", "2019-03-31"), ("2019-03-31", "2019-06-30"),
-    ("2019-06-30", "2019-09-30"), ("2019-09-30", "2019-12-31"),
-    ("2019-12-31", "2020-03-31"), ("2020-03-31", "2020-06-30"),
-    ("2020-06-30", "2020-09-30"), ("2020-09-30", "2020-12-31"),
-    ("2020-12-31", "2021-03-31"), ("2021-03-31", "2021-06-30"),
-    ("2021-06-30", "2021-09-30"), ("2021-09-30", "2021-12-31"),
-    ("2021-12-31", "2022-03-31"), ("2022-03-31", "2022-06-30"),
-    ("2022-06-30", "2022-09-30"), ("2022-09-30", "2022-12-31"),
-    ("2022-12-31", "2023-03-31"), ("2023-03-31", "2023-06-30"),
-    ("2023-06-30", "2023-09-30"), ("2023-09-30", "2023-12-31"),
-    ("2023-12-31", "2024-03-31"), ("2024-03-31", "2024-06-30"),
-    ("2024-06-30", "2024-09-30"), ("2024-09-30", "2024-12-31"),
-    ("2024-12-31", "2025-03-31"), ("2025-03-31", "2025-06-30"),
-    ("2025-06-30", "2025-09-30"), ("2025-09-30", "2025-12-31"),
+    ("2015-12-31", "2016-03-31"),
+    ("2016-03-31", "2016-06-30"),
+    ("2016-06-30", "2016-09-30"),
+    ("2016-09-30", "2016-12-31"),
+    ("2016-12-31", "2017-03-31"),
+    ("2017-03-31", "2017-06-30"),
+    ("2017-06-30", "2017-09-30"),
+    ("2017-09-30", "2017-12-31"),
+    ("2017-12-31", "2018-03-31"),
+    ("2018-03-31", "2018-06-30"),
+    ("2018-06-30", "2018-09-30"),
+    ("2018-09-30", "2018-12-31"),
+    ("2018-12-31", "2019-03-31"),
+    ("2019-03-31", "2019-06-30"),
+    ("2019-06-30", "2019-09-30"),
+    ("2019-09-30", "2019-12-31"),
+    ("2019-12-31", "2020-03-31"),
+    ("2020-03-31", "2020-06-30"),
+    ("2020-06-30", "2020-09-30"),
+    ("2020-09-30", "2020-12-31"),
+    ("2020-12-31", "2021-03-31"),
+    ("2021-03-31", "2021-06-30"),
+    ("2021-06-30", "2021-09-30"),
+    ("2021-09-30", "2021-12-31"),
+    ("2021-12-31", "2022-03-31"),
+    ("2022-03-31", "2022-06-30"),
+    ("2022-06-30", "2022-09-30"),
+    ("2022-09-30", "2022-12-31"),
+    ("2022-12-31", "2023-03-31"),
+    ("2023-03-31", "2023-06-30"),
+    ("2023-06-30", "2023-09-30"),
+    ("2023-09-30", "2023-12-31"),
+    ("2023-12-31", "2024-03-31"),
+    ("2024-03-31", "2024-06-30"),
+    ("2024-06-30", "2024-09-30"),
+    ("2024-09-30", "2024-12-31"),
+    ("2024-12-31", "2025-03-31"),
+    ("2025-03-31", "2025-06-30"),
+    ("2025-06-30", "2025-09-30"),
+    ("2025-09-30", "2025-12-31"),
 ]
 
 
 # ── DB helpers ────────────────────────────────────────────────────────────────
-def _engine():
-    url = (f"postgresql+psycopg2://{PG['user']}:{PG['password']}"
-           f"@{PG['host']}:{PG['port']}/{PG['database']}")
+def _engine():  # pragma: no cover
+    url = (
+        f"postgresql+psycopg2://{PG['user']}:{PG['password']}"
+        f"@{PG['host']}:{PG['port']}/{PG['database']}"
+    )
     return create_engine(url)
 
 
@@ -143,7 +171,7 @@ def _clean(val):
 # ── Scoring helpers ───────────────────────────────────────────────────────────
 def _assign_groups(sectors):
     counts = sectors.value_counts()
-    small  = counts[counts < SMALL_SECTOR_MIN].index
+    small = counts[counts < SMALL_SECTOR_MIN].index
     groups = sectors.copy()
     groups[groups.isin(small)] = "__pooled__"
     return groups
@@ -163,8 +191,8 @@ def _to_zscore(s):
     if n < 2:
         return pd.Series(np.nan, index=s.index)
     result = pd.Series(np.nan, index=s.index, dtype=float)
-    ranks  = s[valid_mask].rank(method="average")
-    p      = ranks / (n + 1)
+    ranks = s[valid_mask].rank(method="average")
+    p = ranks / (n + 1)
     result[valid_mask] = p.apply(norm.ppf)
     return result
 
@@ -184,48 +212,49 @@ def sector_neutral_zscore(values, sectors):
 # Yahoo Finance rate limits entirely.
 
 CACHE_PATH = BASE / "results" / "_price_cache.parquet"
-PRICE_CACHE: pd.DataFrame | None = None   # in-memory after first load
+PRICE_CACHE: pd.DataFrame | None = None  # in-memory after first load
 
 
-def _download_batch(symbols: list, start: str, end: str,
-                    retries: int = 3) -> pd.DataFrame:
+def _download_batch(
+    symbols: list, start: str, end: str, retries: int = 3  # pragma: no cover
+) -> pd.DataFrame:
     """Download one batch with exponential backoff retry."""
     for attempt in range(retries):
         try:
-            raw = yf.download(symbols, start=start, end=end,
-                              auto_adjust=True, progress=False, threads=True)
+            raw = yf.download(
+                symbols, start=start, end=end, auto_adjust=True, progress=False, threads=True
+            )
             if raw.empty:
                 return pd.DataFrame()
-            close = (raw["Close"] if isinstance(raw.columns, pd.MultiIndex)
-                     else raw[["Close"]])
+            close = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw[["Close"]]
             if not isinstance(raw.columns, pd.MultiIndex):
                 close.columns = symbols
             if hasattr(close.index, "tz") and close.index.tz is not None:
                 close.index = close.index.tz_localize(None)
             return close
         except Exception as e:
-            wait = 2 ** attempt * 5   # 5s, 10s, 20s
+            wait = 2**attempt * 5  # 5s, 10s, 20s
             print(f"    Batch attempt {attempt+1} failed: {e}. Retrying in {wait}s...")
             time.sleep(wait)
     print(f"    Batch failed after {retries} attempts — skipping.")
     return pd.DataFrame()
 
 
-def build_price_cache(symbols: list):
+def build_price_cache(symbols: list):  # pragma: no cover
     """Download all prices for all symbols once and save to disk."""
     global PRICE_CACHE
     # Full window: 13 months before earliest date through end of 2026
     start = "2014-10-01"
-    end   = "2026-01-15"
+    end = "2026-01-15"
 
     print(f"\n  Building price cache: {len(symbols)} symbols, {start} → {end}")
     print(f"  Cache will be saved to: {CACHE_PATH.name}")
-    print(f"  (This runs once — subsequent runs load from cache instantly)\n")
+    print("  (This runs once — subsequent runs load from cache instantly)\n")
 
     frames = []
     n_batches = (len(symbols) + BATCH_SIZE - 1) // BATCH_SIZE
     for i in range(0, len(symbols), BATCH_SIZE):
-        batch = symbols[i: i + BATCH_SIZE]
+        batch = symbols[i : i + BATCH_SIZE]
         batch_num = i // BATCH_SIZE + 1
         print(f"    Batch {batch_num}/{n_batches} ({len(batch)} symbols)...", end=" ")
         df = _download_batch(batch, start, end)
@@ -249,7 +278,7 @@ def build_price_cache(symbols: list):
     return cache
 
 
-def load_price_cache() -> pd.DataFrame:
+def load_price_cache() -> pd.DataFrame:  # pragma: no cover
     """Load cache from disk if available, otherwise return None."""
     global PRICE_CACHE
     if PRICE_CACHE is not None:
@@ -262,7 +291,7 @@ def load_price_cache() -> pd.DataFrame:
     return None
 
 
-def get_prices_for_symbol(symbol: str) -> pd.Series | None:
+def get_prices_for_symbol(symbol: str) -> pd.Series | None:  # pragma: no cover
     """Slice a single symbol's price series from the in-memory cache."""
     cache = PRICE_CACHE
     if cache is None or symbol not in cache.columns:
@@ -284,7 +313,7 @@ def price_on_or_after(series, target):
     return float(after.iloc[0]) if not after.empty else None
 
 
-def fetch_prices_for_date(symbols, rebalance_date):
+def fetch_prices_for_date(symbols, rebalance_date):  # pragma: no cover
     """Return price dict sliced from in-memory cache (no API call)."""
     r_dt = date.fromisoformat(rebalance_date)
     all_prices = {}
@@ -316,9 +345,9 @@ def compute_low_vol(all_prices, symbols, r_dt):
 
 def compute_momentum(all_prices, symbols, r_dt):
     """12-1 month momentum (skip last month to avoid reversal)."""
-    skip_dt  = r_dt - timedelta(days=30)
+    skip_dt = r_dt - timedelta(days=30)
     start_dt = r_dt - timedelta(days=395)
-    mom_map  = {}
+    mom_map = {}
     for sym in symbols:
         series = all_prices.get(sym)
         if series is None:
@@ -346,7 +375,7 @@ def build_composite(df):
     """Recompute 3-factor composite (Value + Quality + Momentum) and assign quintiles.
 
     All three component scores are normalised to [0, 1] before combining so that
-    the stated weights (40/40/20) reflect actual contribution to the composite.
+    the stated weights (35/35/30) reflect actual contribution to the composite.
     value_score and quality_score from step04 are already [0, 1]; momentum_score
     is a z-score and must be normalised here to the same scale.
     """
@@ -362,38 +391,45 @@ def build_composite(df):
     num = mask_v * W_VALUE * v + mask_q * W_QUALITY * q + mask_m * W_MOMENTUM * m
     den = mask_v * W_VALUE + mask_q * W_QUALITY + mask_m * W_MOMENTUM
 
-    composite_raw = pd.Series(
-        np.where(den > 0, num / den, np.nan), index=df.index, dtype=float)
+    composite_raw = pd.Series(np.where(den > 0, num / den, np.nan), index=df.index, dtype=float)
     df["composite_score"] = _to_zscore(composite_raw)
 
     valid = df["composite_score"].notna()
-    n     = valid.sum()
-    pct   = pd.Series(np.nan, index=df.index, dtype=float)
+    n = valid.sum()
+    pct = pd.Series(np.nan, index=df.index, dtype=float)
     if n > 0:
         ranks = df.loc[valid, "composite_score"].rank(method="average")
         pct[valid] = ranks / n
     df["composite_percentile"] = pct
 
     def _q(p):
-        if pd.isna(p): return None
-        if p >= 0.80: return 1
-        if p >= 0.60: return 2
-        if p >= 0.40: return 3
-        if p >= 0.20: return 4
+        if pd.isna(p):
+            return None
+        if p >= 0.80:
+            return 1
+        if p >= 0.60:
+            return 2
+        if p >= 0.40:
+            return 3
+        if p >= 0.20:
+            return 4
         return 5
+
     df["quintile"] = df["composite_percentile"].apply(_q)
     return df
 
 
 # ── Phase 1: Score Dec 31 dates ───────────────────────────────────────────────
-def score_dec_date(eng, rebalance_date):
+def score_dec_date(eng, rebalance_date):  # pragma: no cover
     """Add low_vol + momentum to an existing Dec 31 date, recompute composite."""
     print(f"\n{'='*55}")
     print(f"  Scoring {rebalance_date}")
     print(f"{'='*55}")
 
     with eng.connect() as conn:
-        df = pd.read_sql(text("""
+        df = pd.read_sql(
+            text(
+                """
             SELECT TRIM(fv.symbol) AS symbol,
                    cs.gics_sector,
                    fv.value_score, fv.quality_score
@@ -402,22 +438,26 @@ def score_dec_date(eng, rebalance_date):
                    ON TRIM(fv.symbol) = TRIM(cs.symbol)
             WHERE fv.period_date = :d
               AND fv.value_score IS NOT NULL
-        """), conn, params={"d": rebalance_date})
+        """
+            ),
+            conn,
+            params={"d": rebalance_date},
+        )
 
     if df.empty:
-        print(f"  No value/quality scores found — skipping")
+        print("  No value/quality scores found — skipping")
         return
 
     df["gics_sector"] = df["gics_sector"].fillna("Unknown")
     symbols = df["symbol"].tolist()
     print(f"  {len(symbols)} companies with value+quality scores")
-    print(f"  Downloading prices ...")
+    print("  Downloading prices ...")
 
     all_prices, r_dt = fetch_prices_for_date(symbols, rebalance_date)
     print(f"  Prices retrieved: {len(all_prices)}/{len(symbols)}")
 
     # Low volatility
-    lv_map  = compute_low_vol(all_prices, symbols, r_dt)
+    lv_map = compute_low_vol(all_prices, symbols, r_dt)
     df["low_vol"] = df["symbol"].map(lv_map)
     df["z_low_vol"] = sector_neutral_zscore(-df["low_vol"], df["gics_sector"])
     df["low_vol_score"] = _to_zscore(df["z_low_vol"])
@@ -427,7 +467,7 @@ def score_dec_date(eng, rebalance_date):
     # Momentum
     mom_map = compute_momentum(all_prices, symbols, r_dt)
     df["momentum"] = df["symbol"].map(mom_map)
-    df["z_momentum"]    = sector_neutral_zscore(df["momentum"], df["gics_sector"])
+    df["z_momentum"] = sector_neutral_zscore(df["momentum"], df["gics_sector"])
     df["momentum_score"] = _to_zscore(df["z_momentum"])
     n_mom = df["momentum_score"].notna().sum()
     print(f"  Momentum computed: {n_mom}/{len(symbols)}")
@@ -438,7 +478,8 @@ def score_dec_date(eng, rebalance_date):
     print(f"  Quintiles: {q_dist}")
 
     # Update DB
-    update_sql = text("""
+    update_sql = text(
+        """
         UPDATE systematic_equity.factor_values SET
             low_vol              = :low_vol,
             z_low_vol            = :z_low_vol,
@@ -451,18 +492,22 @@ def score_dec_date(eng, rebalance_date):
             quintile             = :quintile
         WHERE TRIM(symbol) = :symbol
           AND period_date  = :period_date
-    """)
+    """
+    )
     records = [
-        {"symbol": row["symbol"], "period_date": rebalance_date,
-         "low_vol": _clean(row["low_vol"]),
-         "z_low_vol": _clean(row["z_low_vol"]),
-         "low_vol_score": _clean(row["low_vol_score"]),
-         "momentum": _clean(row["momentum"]),
-         "z_momentum": _clean(row["z_momentum"]),
-         "momentum_score": _clean(row["momentum_score"]),
-         "composite_score": _clean(row["composite_score"]),
-         "composite_percentile": _clean(row["composite_percentile"]),
-         "quintile": _clean(row["quintile"])}
+        {
+            "symbol": row["symbol"],
+            "period_date": rebalance_date,
+            "low_vol": _clean(row["low_vol"]),
+            "z_low_vol": _clean(row["z_low_vol"]),
+            "low_vol_score": _clean(row["low_vol_score"]),
+            "momentum": _clean(row["momentum"]),
+            "z_momentum": _clean(row["z_momentum"]),
+            "momentum_score": _clean(row["momentum_score"]),
+            "composite_score": _clean(row["composite_score"]),
+            "composite_percentile": _clean(row["composite_percentile"]),
+            "quintile": _clean(row["quintile"]),
+        }
         for row in df.to_dict("records")
     ]
     with eng.begin() as conn:
@@ -472,13 +517,15 @@ def score_dec_date(eng, rebalance_date):
 
 
 # ── Phase 2: Insert quarterly dates ──────────────────────────────────────────
-def insert_quarterly_date(eng, src_dec_date, target_date):
+def insert_quarterly_date(eng, src_dec_date, target_date):  # pragma: no cover
     """Copy Dec fundamentals to a quarterly date, add fresh low_vol + momentum."""
     print(f"\n  → {target_date}  (fundamentals from {src_dec_date})")
 
     # Load scored Dec date as base
     with eng.connect() as conn:
-        src = pd.read_sql(text("""
+        src = pd.read_sql(
+            text(
+                """
             SELECT TRIM(fv.symbol) AS symbol,
                    cs.gics_sector,
                    fv.value_score, fv.quality_score,
@@ -492,7 +539,11 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
                    ON TRIM(fv.symbol) = TRIM(cs.symbol)
             WHERE fv.period_date = :d
               AND fv.composite_score IS NOT NULL
-        """), conn, params={"d": src_dec_date})
+        """
+            ),
+            conn,
+            params={"d": src_dec_date},
+        )
 
     if src.empty:
         print(f"    No data from {src_dec_date} — skipping")
@@ -506,15 +557,15 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
     print(f"    Prices: {len(all_prices)}/{len(symbols)}")
 
     # Low vol + momentum for this specific date
-    lv_map  = compute_low_vol(all_prices, symbols, r_dt)
+    lv_map = compute_low_vol(all_prices, symbols, r_dt)
     mom_map = compute_momentum(all_prices, symbols, r_dt)
 
-    src["low_vol"]  = src["symbol"].map(lv_map)
+    src["low_vol"] = src["symbol"].map(lv_map)
     src["momentum"] = src["symbol"].map(mom_map)
 
-    src["z_low_vol"]      = sector_neutral_zscore(-src["low_vol"],  src["gics_sector"])
-    src["z_momentum"]     = sector_neutral_zscore(src["momentum"],  src["gics_sector"])
-    src["low_vol_score"]  = _to_zscore(src["z_low_vol"])
+    src["z_low_vol"] = sector_neutral_zscore(-src["low_vol"], src["gics_sector"])
+    src["z_momentum"] = sector_neutral_zscore(src["momentum"], src["gics_sector"])
+    src["low_vol_score"] = _to_zscore(src["z_low_vol"])
     src["momentum_score"] = _to_zscore(src["z_momentum"])
 
     src = build_composite(src)
@@ -523,13 +574,20 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
 
     # Check if rows already exist for this date
     with eng.connect() as conn:
-        existing = pd.read_sql(text("""
+        existing = pd.read_sql(
+            text(
+                """
             SELECT COUNT(*) AS n FROM systematic_equity.factor_values
             WHERE period_date = :d
-        """), conn, params={"d": target_date})
+        """
+            ),
+            conn,
+            params={"d": target_date},
+        )
     n_exist = int(existing["n"].iloc[0])
 
-    insert_sql = text("""
+    insert_sql = text(
+        """
         INSERT INTO systematic_equity.factor_values
             (symbol, period_date, market_cap, book_value,
              bp, ey, cfy, dy, gpa, roa, wca, ltde,
@@ -558,28 +616,46 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
             quintile             = EXCLUDED.quintile,
             value_score          = EXCLUDED.value_score,
             quality_score        = EXCLUDED.quality_score
-    """)
+    """
+    )
 
     def _s(r, c):
         return _clean(r.get(c))
 
     records = [
-        {"symbol": r["symbol"], "period_date": target_date,
-         "market_cap": _s(r,"market_cap"), "book_value": _s(r,"book_value"),
-         "bp": _s(r,"bp"), "ey": _s(r,"ey"), "cfy": _s(r,"cfy"), "dy": _s(r,"dy"),
-         "gpa": _s(r,"gpa"), "roa": _s(r,"roa"), "wca": _s(r,"wca"), "ltde": _s(r,"ltde"),
-         "z_bp": _s(r,"z_bp"), "z_ey": _s(r,"z_ey"),
-         "z_cfy": _s(r,"z_cfy"), "z_dy": _s(r,"z_dy"),
-         "z_gpa": _s(r,"z_gpa"), "z_roa": _s(r,"z_roa"),
-         "z_wca": _s(r,"z_wca"), "z_ltde": _s(r,"z_ltde"),
-         "value_score": _s(r,"value_score"), "quality_score": _s(r,"quality_score"),
-         "low_vol": _s(r,"low_vol"), "z_low_vol": _s(r,"z_low_vol"),
-         "low_vol_score": _s(r,"low_vol_score"),
-         "momentum": _s(r,"momentum"), "z_momentum": _s(r,"z_momentum"),
-         "momentum_score": _s(r,"momentum_score"),
-         "composite_score": _s(r,"composite_score"),
-         "composite_percentile": _s(r,"composite_percentile"),
-         "quintile": _s(r,"quintile")}
+        {
+            "symbol": r["symbol"],
+            "period_date": target_date,
+            "market_cap": _s(r, "market_cap"),
+            "book_value": _s(r, "book_value"),
+            "bp": _s(r, "bp"),
+            "ey": _s(r, "ey"),
+            "cfy": _s(r, "cfy"),
+            "dy": _s(r, "dy"),
+            "gpa": _s(r, "gpa"),
+            "roa": _s(r, "roa"),
+            "wca": _s(r, "wca"),
+            "ltde": _s(r, "ltde"),
+            "z_bp": _s(r, "z_bp"),
+            "z_ey": _s(r, "z_ey"),
+            "z_cfy": _s(r, "z_cfy"),
+            "z_dy": _s(r, "z_dy"),
+            "z_gpa": _s(r, "z_gpa"),
+            "z_roa": _s(r, "z_roa"),
+            "z_wca": _s(r, "z_wca"),
+            "z_ltde": _s(r, "z_ltde"),
+            "value_score": _s(r, "value_score"),
+            "quality_score": _s(r, "quality_score"),
+            "low_vol": _s(r, "low_vol"),
+            "z_low_vol": _s(r, "z_low_vol"),
+            "low_vol_score": _s(r, "low_vol_score"),
+            "momentum": _s(r, "momentum"),
+            "z_momentum": _s(r, "z_momentum"),
+            "momentum_score": _s(r, "momentum_score"),
+            "composite_score": _s(r, "composite_score"),
+            "composite_percentile": _s(r, "composite_percentile"),
+            "quintile": _s(r, "quintile"),
+        }
         for r in src.to_dict("records")
     ]
 
@@ -591,18 +667,24 @@ def insert_quarterly_date(eng, src_dec_date, target_date):
 
 
 # ── Phase 3: Compute holding-period returns ───────────────────────────────────
-def compute_period_returns(eng, start_date, end_date):
+def compute_period_returns(eng, start_date, end_date):  # pragma: no cover
     """Download prices at start and end, compute returns by quintile."""
     # Load quintiles at start_date
     with eng.connect() as conn:
-        df = pd.read_sql(text("""
+        df = pd.read_sql(
+            text(
+                """
             SELECT TRIM(fv.symbol) AS symbol,
                    fv.quintile, fv.composite_score,
                    fv.value_score, fv.quality_score, fv.momentum_score
             FROM systematic_equity.factor_values fv
             WHERE fv.period_date = :d
               AND fv.quintile IS NOT NULL
-        """), conn, params={"d": start_date})
+        """
+            ),
+            conn,
+            params={"d": start_date},
+        )
 
     if df.empty:
         print(f"  No data for {start_date}")
@@ -611,35 +693,39 @@ def compute_period_returns(eng, start_date, end_date):
     symbols = df["symbol"].tolist()
 
     # Slice from in-memory price cache — no API call needed
-    all_prices = {sym.strip(): get_prices_for_symbol(sym.strip())
-                  for sym in symbols
-                  if get_prices_for_symbol(sym.strip()) is not None}
+    all_prices = {
+        sym.strip(): get_prices_for_symbol(sym.strip())
+        for sym in symbols
+        if get_prices_for_symbol(sym.strip()) is not None
+    }
 
     rows = []
     for _, row in df.iterrows():
-        sym    = row["symbol"]
+        sym = row["symbol"]
         series = all_prices.get(sym)
         if series is None:
             continue
         px = series / 100.0 if sym.endswith(".L") else series
         p_start = price_on_or_after(px, start_date)
-        p_end   = price_on_or_before(px, end_date)
+        p_end = price_on_or_before(px, end_date)
         if p_start is None or p_end is None or p_start <= 0:
             continue
         gross_ret = (p_end / p_start) - 1.0
-        net_ret   = gross_ret - TC_RT
-        rows.append({
-            "symbol":          sym,
-            "start_date":      start_date,
-            "end_date":        end_date,
-            "quintile":        int(row["quintile"]),
-            "composite_score": _clean(row["composite_score"]),
-            "value_score":     _clean(row.get("value_score")),
-            "quality_score":   _clean(row.get("quality_score")),
-            "momentum_score":  _clean(row.get("momentum_score")),
-            "gross_return":    gross_ret,
-            "net_return":      net_ret,
-        })
+        net_ret = gross_ret - TC_RT
+        rows.append(
+            {
+                "symbol": sym,
+                "start_date": start_date,
+                "end_date": end_date,
+                "quintile": int(row["quintile"]),
+                "composite_score": _clean(row["composite_score"]),
+                "value_score": _clean(row.get("value_score")),
+                "quality_score": _clean(row.get("quality_score")),
+                "momentum_score": _clean(row.get("momentum_score")),
+                "gross_return": gross_ret,
+                "net_return": net_ret,
+            }
+        )
 
     result = pd.DataFrame(rows)
     print(f"  {start_date} → {end_date}: {len(result)} returns")
@@ -647,14 +733,14 @@ def compute_period_returns(eng, start_date, end_date):
 
 
 # ── Phase 4: Combine results + summary ───────────────────────────────────────
-def print_summary(all_returns):
+def print_summary(all_returns):  # pragma: no cover
     """Print period-by-period table and aggregate stats."""
     print(f"\n{'='*75}")
     print("FULL BACKTEST SUMMARY (2016–2025, 40 quarters)")
     print(f"{'='*75}")
 
     periods = all_returns.groupby(["start_date", "end_date"])
-    header  = f"{'Period':<33} {'Q1':>7} {'Q5':>7} {'Spread':>8} {'BM':>7} {'Works'}"
+    header = f"{'Period':<33} {'Q1':>7} {'Q5':>7} {'Spread':>8} {'BM':>7} {'Works'}"
     print(f"\n{header}")
     print("-" * 70)
 
@@ -666,16 +752,17 @@ def print_summary(all_returns):
         if pd.isna(q1) or pd.isna(q5):
             continue
         spread = q1 - q5
-        works  = spread > 0
+        works = spread > 0
         works_list.append(works)
         tick = "OK" if works else "--"
         period_str = f"{str(s)[:10]} → {str(e)[:10]}"
-        print(f"  {period_str:<31} {q1:>6.2%}  {q5:>6.2%}  {spread:>7.2%}  "
-              f"{bm:>6.2%}  {tick}")
+        print(f"  {period_str:<31} {q1:>6.2%}  {q5:>6.2%}  {spread:>7.2%}  " f"{bm:>6.2%}  {tick}")
 
     print(f"\n{'='*75}")
-    print(f"  Factor works: {sum(works_list)}/{len(works_list)} quarters "
-          f"({100*sum(works_list)/max(len(works_list),1):.0f}%)")
+    print(
+        f"  Factor works: {sum(works_list)}/{len(works_list)} quarters "
+        f"({100*sum(works_list)/max(len(works_list), 1):.0f}%)"
+    )
 
     for q in [1, 5]:
         qd = all_returns[all_returns["quintile"] == q]
@@ -683,21 +770,19 @@ def print_summary(all_returns):
         std = qd["net_return"].std(ddof=1)
         ann = (1 + avg) ** 4 - 1
         ann_vol = std * np.sqrt(4)
-        sharpe  = (ann - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+        sharpe = (ann - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
         print(f"  Q{q}: {ann:+.2%} p.a.  vol={ann_vol:.2%}  Sharpe={sharpe:.3f}")
 
     # Compute period-level Q1-Q5 spread (mean return per quintile per period)
-    q1_period = (all_returns[all_returns["quintile"] == 1]
-                 .groupby("start_date")["net_return"].mean())
-    q5_period = (all_returns[all_returns["quintile"] == 5]
-                 .groupby("start_date")["net_return"].mean())
+    q1_period = all_returns[all_returns["quintile"] == 1].groupby("start_date")["net_return"].mean()
+    q5_period = all_returns[all_returns["quintile"] == 5].groupby("start_date")["net_return"].mean()
     common = q1_period.index.intersection(q5_period.index)
     spread_mean = (q1_period[common] - q5_period[common]).mean()
     print(f"  Avg Q1-Q5 spread: {spread_mean:+.2%}/quarter")
 
 
-def make_nav_chart(all_returns):
-    COLORS = {1:"#2166ac", 2:"#74add1", 3:"#fee090", 4:"#f46d43", 5:"#d73027"}
+def make_nav_chart(all_returns):  # pragma: no cover
+    COLORS = {1: "#2166ac", 2: "#74add1", 3: "#fee090", 4: "#f46d43", 5: "#d73027"}
 
     fig, axes = plt.subplots(2, 1, figsize=(13, 10))
 
@@ -705,33 +790,49 @@ def make_nav_chart(all_returns):
     ax = axes[0]
     for q in range(1, 6):
         # Average across stocks per period first, THEN compound
-        qd = (all_returns[all_returns["quintile"] == q]
-              .groupby(["start_date", "end_date"])["net_return"]
-              .mean()
-              .reset_index()
-              .sort_values("start_date"))
+        qd = (
+            all_returns[all_returns["quintile"] == q]
+            .groupby(["start_date", "end_date"])["net_return"]
+            .mean()
+            .reset_index()
+            .sort_values("start_date")
+        )
         nav = np.insert((1 + qd["net_return"]).cumprod().values, 0, 1.0)
         dates = [qd["start_date"].iloc[0]] + list(qd["end_date"])
         ax.plot(dates, nav * 100, label=f"Q{q}", color=COLORS[q], linewidth=2)
 
-    bm_by_period = all_returns.groupby(["start_date","end_date"])["net_return"].mean()
+    bm_by_period = all_returns.groupby(["start_date", "end_date"])["net_return"].mean()
     bm_nav = np.insert((1 + bm_by_period.values).cumprod(), 0, 1.0)
     bm_dates = [bm_by_period.index[0][0]] + [e for _, e in bm_by_period.index]
-    ax.plot(bm_dates, bm_nav * 100, label="EW Benchmark",
-            color="black", linewidth=1.5, linestyle="--")
+    ax.plot(
+        bm_dates, bm_nav * 100, label="EW Benchmark", color="black", linewidth=1.5, linestyle="--"
+    )
 
     # Shade 2022 bear market
-    ax.axvspan(pd.Timestamp("2022-01-01"), pd.Timestamp("2022-12-31"),
-               alpha=0.08, color="red", label="2022 Bear")
-    ax.axvspan(pd.Timestamp("2020-01-01"), pd.Timestamp("2020-06-30"),
-               alpha=0.08, color="orange", label="COVID crash")
+    ax.axvspan(
+        pd.Timestamp("2022-01-01"),
+        pd.Timestamp("2022-12-31"),
+        alpha=0.08,
+        color="red",
+        label="2022 Bear",
+    )
+    ax.axvspan(
+        pd.Timestamp("2020-01-01"),
+        pd.Timestamp("2020-06-30"),
+        alpha=0.08,
+        color="orange",
+        label="COVID crash",
+    )
 
-    ax.set_title("3-Factor Model: 10-Year Backtest NAV by Quintile (2016–2025)\n"
-                 "40% Value + 40% Quality + 20% Momentum  |  base = 100",
-                 fontsize=12, fontweight="bold")
+    ax.set_title(
+        "3-Factor Model: 10-Year Backtest NAV by Quintile (2016–2025)\n"
+        "40% Value + 40% Quality + 20% Momentum  |  base = 100",
+        fontsize=12,
+        fontweight="bold",
+    )
     ax.set_ylabel("NAV (base 100)")
     ax.legend(loc="upper left", fontsize=9, ncol=2)
-    ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f'))
+    ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.0f"))
 
     # Bottom panel: annual Q1-Q5 spread
     ax2 = axes[1]
@@ -746,10 +847,11 @@ def make_nav_chart(all_returns):
     colors = ["#2166ac" if v > 0 else "#d73027" for v in sdf["spread"]]
     ax2.bar(sdf["date"], sdf["spread"] * 100, color=colors, width=60, alpha=0.8)
     ax2.axhline(0, color="black", linewidth=0.8)
-    ax2.set_title("Q1 − Q5 Spread per Quarter (positive = factor worked)",
-                  fontsize=11, fontweight="bold")
+    ax2.set_title(
+        "Q1 − Q5 Spread per Quarter (positive = factor worked)", fontsize=11, fontweight="bold"
+    )
     ax2.set_ylabel("Net return spread (%)")
-    ax2.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.1f%%'))
+    ax2.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
 
     fig.tight_layout(pad=2.5)
     path = CHARTS / "21_10year_nav.png"
@@ -758,23 +860,25 @@ def make_nav_chart(all_returns):
     print(f"  Saved {path.name}")
 
 
-def make_ic_chart(all_returns):
+def make_ic_chart(all_returns):  # pragma: no cover
     """Rolling IC bar chart over 40 quarters."""
     with _engine().connect() as conn:
-        scores = pd.read_sql(text("""
+        scores = pd.read_sql(
+            text(
+                """
             SELECT TRIM(symbol) AS symbol, period_date, composite_score
             FROM systematic_equity.factor_values
             WHERE period_date >= '2015-12-31'
               AND composite_score IS NOT NULL
-        """), conn)
+        """
+            ),
+            conn,
+        )
     scores["period_date"] = pd.to_datetime(scores["period_date"])
 
     scores = scores.rename(columns={"composite_score": "factor_score"})
     merged = all_returns.merge(
-        scores,
-        left_on=["start_date", "symbol"],
-        right_on=["period_date", "symbol"],
-        how="left"
+        scores, left_on=["start_date", "symbol"], right_on=["period_date", "symbol"], how="left"
     )
 
     ic_rows = []
@@ -792,17 +896,25 @@ def make_ic_chart(all_returns):
     ax.axhline(0, color="black", linewidth=0.8)
 
     mean_ic = idf["ic"].mean()
-    ax.axhline(mean_ic * 100, color="#2166ac", linewidth=1.5,
-               linestyle="--", label=f"Mean IC = {mean_ic:.2%}")
+    ax.axhline(
+        mean_ic * 100,
+        color="#2166ac",
+        linewidth=1.5,
+        linestyle="--",
+        label=f"Mean IC = {mean_ic:.2%}",
+    )
 
     hit_rate = (idf["ic"] > 0).mean()
-    ax.set_title(f"Spearman IC per Quarter — 10-Year Backtest\n"
-                 f"Mean IC = {mean_ic:.2%}  |  Hit Rate = {hit_rate:.0%}  "
-                 f"({int(hit_rate*len(idf))}/{len(idf)} quarters)",
-                 fontsize=11, fontweight="bold")
+    ax.set_title(
+        f"Spearman IC per Quarter — 10-Year Backtest\n"
+        f"Mean IC = {mean_ic:.2%}  |  Hit Rate = {hit_rate:.0%}  "
+        f"({int(hit_rate*len(idf))}/{len(idf)} quarters)",
+        fontsize=11,
+        fontweight="bold",
+    )
     ax.set_ylabel("IC (%)")
     ax.legend(fontsize=9)
-    ax.yaxis.set_major_formatter(mticker.FormatStrFormatter('%.0f%%'))
+    ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.0f%%"))
 
     fig.tight_layout()
     path = CHARTS / "22_10year_ic.png"
@@ -812,48 +924,53 @@ def make_ic_chart(all_returns):
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
-def main():
+def main():  # pragma: no cover
     eng = _engine()
 
     # ── Price cache (download once, reuse everywhere) ─────────────────────────
-    print("\n" + "="*55)
+    print("\n" + "=" * 55)
     print("PRICE CACHE")
-    print("="*55)
+    print("=" * 55)
     cache = load_price_cache()
     if cache is None:
         # Collect all symbols from DB
         with eng.connect() as conn:
-            sym_df = pd.read_sql(text("""
+            sym_df = pd.read_sql(
+                text(
+                    """
                 SELECT DISTINCT TRIM(symbol) AS symbol
                 FROM systematic_equity.factor_values
                 WHERE period_date >= '2015-12-31'
                   AND composite_score IS NOT NULL
-            """), conn)
+            """
+                ),
+                conn,
+            )
         all_symbols = sym_df["symbol"].tolist()
         build_price_cache(all_symbols)
     else:
         print("  Cache already exists — skipping download.")
 
     # ── Phase 1: Score Dec 31 dates 2015–2020 ────────────────────────────────
-    print("\n" + "="*55)
+    print("\n" + "=" * 55)
     print("PHASE 1: Scoring Dec 31 dates (2015–2020)")
-    print("="*55)
+    print("=" * 55)
     for dec_date in DEC_DATES:
         score_dec_date(eng, dec_date)
 
     # ── Phase 2: Insert quarterly dates ──────────────────────────────────────
-    print("\n" + "="*55)
+    print("\n" + "=" * 55)
     print("PHASE 2: Inserting quarterly rebalance dates")
-    print("="*55)
+    print("=" * 55)
     for dec_date, quarterly_dates in QUARTERLY_MAP.items():
         print(f"\nFundamentals from {dec_date}:")
         for q_date in quarterly_dates:
             insert_quarterly_date(eng, dec_date, q_date)
 
     # ── Phase 3: Compute holding-period returns ───────────────────────────────
-    print("\n" + "="*55)
+    print("\n" + "=" * 55)
     print("PHASE 3: Computing 24 new holding-period returns")
-    print("="*55)
+    print("=" * 55)
 
     new_return_rows = []
     for start_date, end_date in NEW_PERIODS:
@@ -861,26 +978,28 @@ def main():
         if not period_df.empty:
             new_return_rows.append(period_df)
 
-    new_returns = pd.concat(new_return_rows, ignore_index=True) if new_return_rows else pd.DataFrame()
+    new_returns = (
+        pd.concat(new_return_rows, ignore_index=True) if new_return_rows else pd.DataFrame()
+    )
 
     # Save new returns
     if not new_returns.empty:
         new_returns["start_date"] = pd.to_datetime(new_returns["start_date"])
-        new_returns["end_date"]   = pd.to_datetime(new_returns["end_date"])
+        new_returns["end_date"] = pd.to_datetime(new_returns["end_date"])
         new_returns.to_csv(RESULTS / "stock_returns_2015_2021.csv", index=False)
         print(f"\n  Saved stock_returns_2015_2021.csv ({len(new_returns)} rows)")
 
     # ── Phase 4: Combine with existing extended results ───────────────────────
-    print("\n" + "="*55)
+    print("\n" + "=" * 55)
     print("PHASE 4: Combining all results")
-    print("="*55)
+    print("=" * 55)
 
-    all_returns = (new_returns
-                   .sort_values(["start_date", "symbol"])
-                   .reset_index(drop=True))
+    all_returns = new_returns.sort_values(["start_date", "symbol"]).reset_index(drop=True)
     all_returns.to_csv(RESULTS / "stock_returns_10year.csv", index=False)
-    print(f"  Saved stock_returns_10year.csv ({len(all_returns)} rows, "
-          f"{all_returns.groupby(['start_date','end_date']).ngroups} periods)")
+    print(
+        f"  Saved stock_returns_10year.csv ({len(all_returns)} rows, "
+        f"{all_returns.groupby(['start_date', 'end_date']).ngroups} periods)"
+    )
 
     # ── Summary + charts ──────────────────────────────────────────────────────
     print_summary(all_returns)

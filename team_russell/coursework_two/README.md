@@ -9,21 +9,25 @@ A **3-factor long-only systematic equity strategy** combining Value, Quality, an
 
 The portfolio ranks all eligible stocks by a composite factor score, selects the top 20% (Q1, ~119 stocks), weights them equally, and rebalances every quarter. Transaction costs of 0.4% round-trip are applied at every rebalance.
 
-**Factor weights:** Value 40% + Quality 40% + Momentum 20%
+**Factor weights:** Value 35% + Quality 35% + Momentum 30%
 
 **Final results:**
 
 | Metric | Value |
 |---|---|
 | Backtest period | Dec 2015 – Dec 2025 (40 quarters) |
-| Q1 annualised net return | 14.75% p.a. |
-| Q1 annualised volatility | 17.18% |
-| Q1 Sharpe ratio (net of Rf) | 0.734 |
-| Q1-Q5 spread | +3.56% p.a. |
-| IC hit rate | 60.0% (24 of 40 quarters) |
-| ICIR | 0.167 |
-| Buffer-zone Sharpe (robustness) | 0.721 |
-| Alpha vs EW universe | +2.26% p.a. |
+| Q1 annualised net return | 13.48% p.a. |
+| Q1 annualised volatility | 16.19% |
+| Q1 Sharpe ratio (net of Rf) | 0.701 |
+| Q1 Sortino ratio | 1.104 |
+| Q1 max drawdown | 25.64% |
+| Q1 hit rate (quarters positive) | 77.5% (31 of 40 quarters) |
+| Q1-Q5 spread | +1.51% p.a. |
+| IC hit rate | 47.5% (19 of 40 quarters) |
+| ICIR | 0.114 |
+| Avg quarterly turnover | 29.0% |
+| Buffer-zone Sharpe (robustness) | 0.703 |
+| Alpha vs EW universe | +1.06% p.a. |
 
 ---
 
@@ -34,13 +38,14 @@ All commands run from `team_russell/coursework_one/`:
 ```bash
 cd team_russell/coursework_one
 
-# Run full Phase 2 analysis pipeline
-poetry run python ../coursework_two/scripts/step03_ic_analysis.py
-poetry run python ../coursework_two/scripts/step04_turnover.py
-poetry run python ../coursework_two/scripts/step05_buffer_zone.py
-poetry run python ../coursework_two/scripts/step06_benchmark.py
-poetry run python ../coursework_two/scripts/step07_final_charts.py
-poetry run python ../coursework_two/scripts/step08_factor_attribution.py
+# Run full pipeline (steps 02–09); step 01 skipped by default (needs WRDS)
+poetry run python ../coursework_two/main.py
+
+# Run tests with coverage report
+poetry run pytest ../coursework_two/tests/ \
+    --cov=../coursework_two/scripts \
+    --cov-config=../coursework_two/pyproject.toml \
+    --cov-report=term-missing
 ```
 
 ---
@@ -62,7 +67,7 @@ poetry run python ../coursework_two/scripts/step08_factor_attribution.py
 | 04 | `step04_turnover.py` | Q1 turnover per period + sector active weights | `turnover.csv`, `sector_weights.csv`, `06_turnover_per_period.png`, `07_sector_active_weights.png` |
 | 05 | `step05_buffer_zone.py` | Buffer zone robustness test (15% entry / 25% exit) | `buffer_comparison.csv`, `05_buffer_zone.png` |
 | 06 | `step06_benchmark.py` | Compare Q1 vs SPY / MSCI World / MSCI ACWI | `benchmark_comparison.csv`, `04_benchmark_comparison.png`, `05_benchmark_alpha.png` |
-| 07 | `step07_final_charts.py` | Regenerate primary NAV charts | `01_10year_nav.png`, `02_q1_vs_q5.png` |
+| 07 | `step07_final_charts.py` | Regenerate primary NAV charts + annual returns table | `01_10year_nav.png`, `02_q1_vs_q5.png`, `07c_q1_annual_returns_table.png` |
 | 08 | `step08_factor_attribution.py` | Value vs Quality vs Momentum vs Composite | `factor_attribution.csv`, `08_factor_attribution_nav.png`, `09_factor_attribution_bar.png` |
 | 09 | `step09_long_short.py` _(optional)_ | Long Q1 / Short Q5 robustness test | `long_short_returns.csv`, `10_long_short_cumulative.png`, `11_long_short_per_period.png`, `12_long_short_q1q5.png` |
 
@@ -125,6 +130,7 @@ results/
     05_buffer_zone.png              — Buffer zone robustness test (step05)
     06_turnover_per_period.png      — Q1 turnover per quarter (step04)
     07_sector_active_weights.png    — Sector active weight heatmap (step04)
+    07c_q1_annual_returns_table.png — Long-only Q1 annual return by year (step07)
     08_factor_attribution_nav.png   — Single-factor vs composite NAV (step08)
     09_factor_attribution_bar.png   — Per-quarter factor attribution (step08)
     10_long_short_cumulative.png    — Long-Short vs Long-Only vs EW NAV (step09)
@@ -139,7 +145,19 @@ dashboard/
   app.py      — Streamlit 4-page interactive dashboard
 
 docs/
-  CW2_Report_Draft.md         — Full investment strategy report
+  CW2_Report_Draft.md         — Investment strategy report draft
+
+tests/
+  conftest.py                 — Shared pytest fixtures
+  test_step02_computations.py — Unit tests: scoring helpers (build_composite, IC, momentum, …)
+  test_step03_ic.py           — Unit tests: compute_ic, print_performance_table
+  test_step04_turnover.py     — Unit tests: compute_turnover, compute_sector_weights
+  test_step05_buffer.py       — Unit tests: buffer membership, returns, turnover
+  test_step06_benchmark.py    — Unit tests: ann_stats, jensen_alpha, index_return
+  test_step07_charts.py       — Unit tests: make_nav, shade_regimes, compute_annual_returns
+  test_step08_attribution.py  — Unit tests: factor quintiles, portfolio returns, stats
+  test_step09_longshort.py    — Unit tests: build_ls, ann_stats
+  test_table_utils.py         — Unit tests: save_table_png
 ```
 
 ---
@@ -148,5 +166,15 @@ docs/
 
 - PostgreSQL with `systematic_equity.factor_values` table (from CW1 pipeline)
 - WRDS account with credentials in `~/.pgpass` (Step 01 only)
-- Python 3.11 via Poetry — see `../coursework_one/pyproject.toml`
-- Required packages: `duckdb`, `fastapi`, `uvicorn`, `streamlit`, `plotly`, `yfinance`
+- Python 3.10+ via Poetry — dependencies declared in `pyproject.toml`
+- Required packages installed via `poetry install` from `team_russell/coursework_one/`
+
+## Testing
+
+```bash
+cd team_russell/coursework_one
+poetry run pytest ../coursework_two/tests/ \
+    --cov=../coursework_two/scripts \
+    --cov-config=../coursework_two/pyproject.toml
+# 218 tests — 100% coverage on testable computation code
+```
