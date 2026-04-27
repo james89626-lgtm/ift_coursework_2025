@@ -18,15 +18,15 @@ The portfolio ranks all eligible stocks by a composite factor score, selects the
 | Backtest period | Dec 2015 – Dec 2025 (40 quarters) |
 | Q1 annualised net return | 13.48% p.a. |
 | Q1 annualised volatility | 16.19% |
-| Q1 Sharpe ratio (net of Rf) | 0.701 |
-| Q1 Sortino ratio | 1.104 |
+| Q1 Sharpe ratio (net of Rf) | 0.660 |
+| Q1 Sortino ratio | 1.011 |
 | Q1 max drawdown | 25.64% |
 | Q1 hit rate (quarters positive) | 77.5% (31 of 40 quarters) |
 | Q1-Q5 spread | +1.51% p.a. |
 | IC hit rate | 47.5% (19 of 40 quarters) |
 | ICIR | 0.114 |
 | Avg quarterly turnover | 29.0% |
-| Buffer-zone Sharpe (robustness) | 0.703 |
+| Buffer-zone Sharpe (robustness) | 0.669 |
 | Alpha vs EW universe | +1.06% p.a. |
 
 ---
@@ -137,6 +137,9 @@ results/
     11_long_short_per_period.png    — Long-Short return per quarter (step09)
     12_long_short_q1q5.png          — Q1 vs Q5 gross returns per quarter (step09)
 
+scripts/
+  _rf_rates.py              — Time-varying 3mo T-bill rates (FRED DGS3MO) for all 40 periods
+
 api/
   main.py     — FastAPI application (8 endpoints)
   queries.py  — DuckDB queries over result CSVs
@@ -158,6 +161,7 @@ tests/
   test_step08_attribution.py  — Unit tests: factor quintiles, portfolio returns, stats
   test_step09_longshort.py    — Unit tests: build_ls, ann_stats
   test_table_utils.py         — Unit tests: save_table_png
+  test_rf_rates.py            — Unit tests: _rf_rates (get_rf_annual, rf_quarterly_series, …)
 ```
 
 ---
@@ -176,5 +180,5 @@ cd team_russell/coursework_one
 poetry run pytest ../coursework_two/tests/ \
     --cov=../coursework_two/scripts \
     --cov-config=../coursework_two/pyproject.toml
-# 218 tests — 100% coverage on testable computation code
+# 244 tests — 100% coverage on testable computation code
 ```

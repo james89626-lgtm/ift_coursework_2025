@@ -50,7 +50,7 @@ STOCK_CSV = RESULTS / "stock_returns_10year.csv"
 # ── Config ────────────────────────────────────────────────────────────────────
 TC_RT = 0.004  # 0.4% round-trip transaction cost
 BORROW_COST_PER_QUARTER = 0.005  # 2% p.a. stock borrow cost on short leg
-RISK_FREE_ANNUAL = 0.0214  # mean 3-month T-bill yield Dec 2015–Dec 2025
+from _rf_rates import rf_quarterly_series  # noqa: E402
 
 # ── Style ─────────────────────────────────────────────────────────────────────
 sns.set_theme(style="whitegrid", palette="muted", font_scale=1.05)
@@ -113,15 +113,24 @@ def build_ls(raw: pd.DataFrame) -> pd.DataFrame:
 
 
 # ── Summary stats ─────────────────────────────────────────────────────────────
-def ann_stats(series: pd.Series) -> dict:
+def ann_stats(series: pd.Series, rf_q: pd.Series) -> dict:
+    """Annualised performance statistics.
+
+    Parameters
+    ----------
+    series : quarterly net-return series
+    rf_q   : quarterly T-bill rates aligned to series (same length)
+    """
     avg = series.mean()
     std = series.std(ddof=1)
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
-    sharpe = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
-    downside = np.minimum(series, 0)
-    down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
-    sortino = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+    excess = np.asarray(series) - np.asarray(rf_q)
+    ann_excess = float(np.mean(excess)) * 4
+    sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
+    downside = np.minimum(excess, 0)
+    down_dev = np.sqrt(np.mean(downside**2)) * np.sqrt(4) if np.any(downside < 0) else 0.0
+    sortino = ann_excess / down_dev if down_dev > 0 else np.nan
     nav = (1 + series).cumprod()
     peak = nav.cummax()
     max_dd = ((peak - nav) / peak).max()
@@ -170,7 +179,7 @@ def chart_ls_cumulative(ls_df: pd.DataFrame):  # pragma: no cover
 def chart_ls_per_period(ls_df: pd.DataFrame):  # pragma: no cover
     labels = [r["start_date"].strftime("%b'%y") for _, r in ls_df.iterrows()]
     colors = ["#6a3d9a" if v > 0 else "#d73027" for v in ls_df["ls_return"]]
-    s = ann_stats(ls_df["ls_return"])
+    s = ann_stats(ls_df["ls_return"], rf_quarterly_series(ls_df["start_date"]))
 
     fig, ax = plt.subplots(figsize=(13, 5))
     ax.bar(
@@ -253,8 +262,9 @@ def main():  # pragma: no cover
     ls_df = build_ls(raw)
 
     # ── Summary stats ─────────────────────────────────────────────────────────
-    s_ls = ann_stats(ls_df["ls_return"])
-    s_lo = ann_stats(ls_df["q1_net"])
+    rf_q_series = rf_quarterly_series(ls_df["start_date"])
+    s_ls = ann_stats(ls_df["ls_return"], rf_q=rf_q_series)
+    s_lo = ann_stats(ls_df["q1_net"], rf_q=rf_q_series)
 
     print(f"\n{'='*65}")
     print("LONG-SHORT vs LONG-ONLY COMPARISON")

@@ -44,7 +44,7 @@ CHARTS.mkdir(parents=True, exist_ok=True)
 TC_RT = 0.004
 
 # Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
-RISK_FREE_ANNUAL = 0.0214
+from _rf_rates import rf_quarterly_series  # noqa: E402
 
 sns.set_theme(style="whitegrid", font_scale=1.05)
 
@@ -135,16 +135,21 @@ def compute_portfolio_returns(df: pd.DataFrame) -> pd.DataFrame:
 def compute_stats(port_df: pd.DataFrame) -> pd.DataFrame:
     stats = []
     for name in PORTFOLIOS:
-        series = port_df[name].dropna()
+        mask = port_df[name].notna()
+        series = port_df.loc[mask, name]
+        start_dates = port_df.loc[mask, "start_date"]
         n = len(series)
         mean_q = series.mean()
         std_q = series.std(ddof=1)
         ann = (1 + mean_q) ** 4 - 1
         vol = std_q * np.sqrt(4)
-        sharpe = (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan
-        downside = np.minimum(series, 0)
-        down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
-        sortino = (ann - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+        rf_q = rf_quarterly_series(start_dates)
+        excess = series.values - rf_q.values
+        ann_excess = float(np.mean(excess)) * 4
+        sharpe = ann_excess / vol if vol > 0 else np.nan
+        downside = np.minimum(excess, 0)
+        down_dev = np.sqrt(np.mean(downside**2)) * np.sqrt(4) if np.any(downside < 0) else 0.0
+        sortino = ann_excess / down_dev if down_dev > 0 else np.nan
         cum = (1 + series).prod() - 1
         hit = (series > 0).mean()
         stats.append(

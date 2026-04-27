@@ -16,6 +16,9 @@ scripts/test_score_weighting.py
 scripts/test_sw_full_analysis.py
 results/charts/sw_*.png
 
+# Report and docs (not versioned — submit separately)
+docs/
+
 # Environment / cache
 .DS_Store
 __pycache__/

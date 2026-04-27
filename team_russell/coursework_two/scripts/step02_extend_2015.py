@@ -68,7 +68,7 @@ W_MOMENTUM = 0.30
 BATCH_SIZE = 50
 BATCH_SLEEP = 2
 TC_RT = 0.004  # 0.4% round-trip transaction cost
-RISK_FREE_ANNUAL = 0.0214  # mean annualised 3-month T-bill yield Dec 2015–Dec 2025
+from _rf_rates import rf_quarterly_series  # noqa: E402
 WINSOR_LO = 0.05
 WINSOR_HI = 0.95
 SMALL_SECTOR_MIN = 5
@@ -766,11 +766,14 @@ def print_summary(all_returns):  # pragma: no cover
 
     for q in [1, 5]:
         qd = all_returns[all_returns["quintile"] == q]
-        avg = qd["net_return"].mean()
-        std = qd["net_return"].std(ddof=1)
+        period_net = qd.groupby("start_date")["net_return"].mean().sort_index()
+        avg = period_net.mean()
         ann = (1 + avg) ** 4 - 1
-        ann_vol = std * np.sqrt(4)
-        sharpe = (ann - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
+        ann_vol = period_net.std(ddof=1) * np.sqrt(4)
+        rf_q = rf_quarterly_series(period_net.index)
+        excess = period_net.values - rf_q.values
+        ann_excess = float(np.mean(excess)) * 4
+        sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
         print(f"  Q{q}: {ann:+.2%} p.a.  vol={ann_vol:.2%}  Sharpe={sharpe:.3f}")
 
     # Compute period-level Q1-Q5 spread (mean return per quintile per period)

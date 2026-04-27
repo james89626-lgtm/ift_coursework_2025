@@ -7,23 +7,45 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] — 2026-04-27
+
 ### Added
+- `scripts/_rf_rates.py`: lookup table of FRED DGS3MO 3-month T-bill rates for all
+  40 quarterly holding periods (Dec 2015 – Sep 2025). Exports `get_rf_annual()`,
+  `get_rf_quarterly()`, `rf_quarterly_series()`, and `mean_rf_annual()`.
+- `tests/test_rf_rates.py`: 26 new tests covering all four exported functions —
+  known-date lookup, near-zero/high-rate eras, fallback behaviour, pd.Index/
+  pd.Series/list input forms, and index preservation (244 tests total).
 - `step07_final_charts.py`: `compute_annual_returns()` and `chart_annual_returns_table()`
   generate a styled PNG table (`07c_q1_annual_returns_table.png`) showing compounded
   annual Q1 gross/net returns vs EW Universe for each calendar year 2016–2025,
   with colour-coded ▲/▼ benchmark beat flag and FAIL-row amber highlight.
-- `tests/test_step07_charts.py`: 14 new tests for `compute_annual_returns` covering
-  schema, sorting, vs_bm logic, result logic, TC deduction, compounding correctness,
-  out-of-REGIMES exclusion, no-Q1 year skipping, and NaN handling (218 tests total).
-- `main.py` and `README.md` updated to register `07c_q1_annual_returns_table.png`
-  in the expected chart manifest and output structure documentation.
+- `tests/test_step07_charts.py`: 14 new tests for `compute_annual_returns`.
+- `main.py` and `README.md` updated to register `07c_q1_annual_returns_table.png`.
+
+### Changed
+- **Risk-free rate**: replaced fixed `RISK_FREE_ANNUAL = 0.0214` constant with
+  period-specific 3mo T-bill rates from `_rf_rates.py` across all six pipeline
+  scripts (step02/03/05/06/08/09). Sharpe and Sortino are now computed as
+  `ann_excess / ann_vol` where `excess_q = r_q − rf_q(date)` per quarter.
+- `ann_stats(series, rf_q)` in step06/step09 and `jensen_alpha(port, bm, rf_q)`
+  in step06 now require `rf_q: pd.Series` — no silent fallback to a fixed rate.
+- Sortino downside threshold changed from 0 to period-specific Rf (excess returns
+  below Rf count as downside), consistent with the Sharpe formulation.
+- Chart and table titles updated from "Rf = 2.14% p.a." to "Rf = 3mo T-bill".
+- `docs/` added to `.gitignore`; `CW2_Report_Draft.md` untracked from git.
 
 ### Fixed
 - `compute_annual_returns()` now returns an empty DataFrame with correct column
   schema (instead of raising `KeyError: 'year'`) when no qualifying rows exist.
 
-### Changed
-- `step07_final_charts.py`: docstring updated to list all three charts produced.
+### Results impact
+- Q1 Sharpe: 0.701 → **0.660** (high-rate 2023–2024 periods now correctly penalised)
+- Q1 Sortino: 1.104 → **1.011** (downside now measured vs Rf, not vs zero)
+- Buffer-zone Sharpe: 0.703 → **0.669**
+- All other metrics (return, vol, IC, turnover, spread, alpha) unchanged.
 
 ---
 

@@ -47,8 +47,7 @@ CHARTS.mkdir(parents=True, exist_ok=True)
 
 TC_RT = 0.004
 
-# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
-RISK_FREE_ANNUAL = 0.0214
+from _rf_rates import rf_quarterly_series  # noqa: E402
 
 BENCHMARKS = {
     "SPY": "S&P 500",
@@ -141,7 +140,11 @@ def build_comparison(q1_df: pd.DataFrame, index_prices: dict) -> pd.DataFrame:
 
 
 # ── Summary stats ─────────────────────────────────────────────────────────────
-def jensen_alpha(portfolio: pd.Series, benchmark: pd.Series) -> dict:
+def jensen_alpha(
+    portfolio: pd.Series,
+    benchmark: pd.Series,
+    rf_q: pd.Series,
+) -> dict:
     """Compute Jensen's Alpha via OLS regression of excess returns.
 
     Model: (R_p - Rf) = α + β(R_m - Rf) + ε
@@ -150,10 +153,13 @@ def jensen_alpha(portfolio: pd.Series, benchmark: pd.Series) -> dict:
     Beta measures sensitivity to the benchmark.
     Both portfolio and benchmark must be quarterly net returns (same index).
 
+    Parameters
+    ----------
+    portfolio, benchmark : quarterly net-return series (same length, pre-aligned).
+    rf_q : quarterly T-bill rates aligned to portfolio/benchmark (same length).
+
     Returns alpha annualised as (1 + α_quarterly)^4 - 1.
     """
-    rf_q = RISK_FREE_ANNUAL / 4  # quarterly risk-free rate
-
     # Align series and drop any periods where either is NaN
     df = pd.DataFrame({"rp": portfolio, "rm": benchmark}).dropna()
     if len(df) < 4:
@@ -165,8 +171,9 @@ def jensen_alpha(portfolio: pd.Series, benchmark: pd.Series) -> dict:
             "r_squared": np.nan,
         }
 
-    y = df["rp"] - rf_q  # portfolio excess return (quarterly)
-    x = df["rm"] - rf_q  # benchmark excess return (quarterly)
+    rf_q_vals = np.asarray(rf_q)[: len(df)]
+    y = df["rp"].values - rf_q_vals  # portfolio excess return (quarterly)
+    x = df["rm"].values - rf_q_vals  # benchmark excess return (quarterly)
 
     slope, intercept, r, p_r, _ = scipy_stats.linregress(x, y)
     n = len(y)
@@ -185,15 +192,24 @@ def jensen_alpha(portfolio: pd.Series, benchmark: pd.Series) -> dict:
     }
 
 
-def ann_stats(series: pd.Series) -> dict:
+def ann_stats(series: pd.Series, rf_q: pd.Series) -> dict:
+    """Annualised performance statistics.
+
+    Parameters
+    ----------
+    series : quarterly net-return series
+    rf_q   : quarterly T-bill rates aligned to series (same length)
+    """
     avg = series.mean()
     std = series.std(ddof=1)
     ann_ret = (1 + avg) ** 4 - 1
     ann_vol = std * np.sqrt(4)
-    sharpe = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
-    downside = np.minimum(series, 0)
-    down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
-    sortino = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+    excess = np.asarray(series) - np.asarray(rf_q)
+    ann_excess = float(np.mean(excess)) * 4
+    sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
+    downside = np.minimum(excess, 0)
+    down_dev = np.sqrt(np.mean(downside**2)) * np.sqrt(4) if np.any(downside < 0) else 0.0
+    sortino = ann_excess / down_dev if down_dev > 0 else np.nan
     cum = (1 + series).prod() - 1
     return {
         "ann_ret": ann_ret,
@@ -337,7 +353,9 @@ def main():  # pragma: no cover
     for col, label in strategies:
         if col not in comp_df.columns:
             continue
-        s = ann_stats(comp_df[col].dropna())
+        mask = comp_df[col].notna()
+        col_rf = rf_quarterly_series(comp_df.loc[mask, "start_date"])
+        s = ann_stats(comp_df.loc[mask, col], rf_q=col_rf)
         print(
             f"  {label:<20} {s['ann_ret']*100:>10.2f}%  "
             f"{s['ann_vol']*100:>8.2f}%  {s['sharpe']:>8.3f}  "
@@ -345,9 +363,10 @@ def main():  # pragma: no cover
         )
 
     # Jensen's Alpha vs each benchmark
+    rf_label = "3mo T-bill"
     print(f"\n{'='*80}")
     print("Q1 JENSEN'S ALPHA vs BENCHMARKS")
-    print("Model: (R_Q1 - Rf) = a + b(R_m - Rf) + e   |   Rf = 2.14% p.a. (quarterly)")
+    print(f"Model: (R_Q1 - Rf) = a + b(R_m - Rf) + e   |   Rf = {rf_label}")
     print(f"{'='*80}")
     print(
         f"\n{'Benchmark':<22} {'a (Jensen)':>12} {'b':>7} {'t(a)':>8} "
@@ -359,13 +378,18 @@ def main():  # pragma: no cover
         if col not in comp_df.columns:
             continue
         bm_series = comp_df[col].dropna()
-        # Align Q1 to benchmark's available periods
-        aligned = comp_df[["q1_net", col]].dropna()
-        ja = jensen_alpha(aligned["q1_net"], aligned[col])
+        # Align Q1 to benchmark's available periods (keep start_date for rf lookup)
+        aligned = comp_df[["start_date", "q1_net", col]].dropna(subset=["q1_net", col])
+        aligned_rf = rf_quarterly_series(aligned["start_date"])
+        ja = jensen_alpha(aligned["q1_net"], aligned[col], rf_q=aligned_rf)
 
         # Excess return (kept for reference)
-        q1_ann = ann_stats(comp_df["q1_net"].dropna())["ann_ret"]
-        bm_ann = ann_stats(bm_series)["ann_ret"]
+        q1_mask = comp_df["q1_net"].notna()
+        q1_rf = rf_quarterly_series(comp_df.loc[q1_mask, "start_date"])
+        q1_ann = ann_stats(comp_df.loc[q1_mask, "q1_net"], rf_q=q1_rf)["ann_ret"]
+        bm_mask = comp_df[col].notna()
+        bm_rf = rf_quarterly_series(comp_df.loc[bm_mask, "start_date"])
+        bm_ann = ann_stats(bm_series, rf_q=bm_rf)["ann_ret"]
         excess = q1_ann - bm_ann
 
         qtr_diff = aligned["q1_net"] - aligned[col]
@@ -415,7 +439,8 @@ def main():  # pragma: no cover
     for col, label in strategies:
         if col not in comp_df.columns:
             continue
-        s = ann_stats(comp_df[col].dropna())
+        mask = comp_df[col].notna()
+        s = ann_stats(comp_df.loc[mask, col], rf_q=rf_quarterly_series(comp_df.loc[mask, "start_date"]))
         perf_rows.append(
             [
                 label,
@@ -430,7 +455,7 @@ def main():  # pragma: no cover
         headers=["Strategy", "Ann. Return", "Ann. Vol", "Sharpe", "Sortino", "Cumulative"],
         rows=perf_rows,
         title="Performance Comparison: Q1 vs Market Benchmarks\n"
-        "40 quarters, Dec 2015–Dec 2025  |  Net of 0.4% TC  |  Rf = 2.14% p.a.",
+        "40 quarters, Dec 2015–Dec 2025  |  Net of 0.4% TC  |  Rf = 3mo T-bill",
         filepath=CHARTS / "04b_performance_table.png",
         col_widths=[2.5, 1.5, 1.4, 1.2, 1.2, 1.4],
         highlight_rows=[0],  # Q1 Strategy
@@ -443,10 +468,19 @@ def main():  # pragma: no cover
     for col, label in strategies[1:]:
         if col not in comp_df.columns:
             continue
-        aligned = comp_df[["q1_net", col]].dropna()
-        ja = jensen_alpha(aligned["q1_net"], aligned[col])
-        q1_ann = ann_stats(comp_df["q1_net"].dropna())["ann_ret"]
-        bm_ann = ann_stats(comp_df[col].dropna())["ann_ret"]
+        aligned = comp_df[["start_date", "q1_net", col]].dropna(subset=["q1_net", col])
+        aligned_rf = rf_quarterly_series(aligned["start_date"])
+        ja = jensen_alpha(aligned["q1_net"], aligned[col], rf_q=aligned_rf)
+        q1_mask = comp_df["q1_net"].notna()
+        q1_ann = ann_stats(
+            comp_df.loc[q1_mask, "q1_net"],
+            rf_q=rf_quarterly_series(comp_df.loc[q1_mask, "start_date"]),
+        )["ann_ret"]
+        bm_mask = comp_df[col].notna()
+        bm_ann = ann_stats(
+            comp_df.loc[bm_mask, col],
+            rf_q=rf_quarterly_series(comp_df.loc[bm_mask, "start_date"]),
+        )["ann_ret"]
         excess = q1_ann - bm_ann
         beat = (aligned["q1_net"] - aligned[col]).gt(0).sum()
         sig = "*" if ja["p_alpha"] < 0.05 else ("†" if ja["p_alpha"] < 0.10 else "")

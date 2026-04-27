@@ -15,7 +15,7 @@ def raw_df():
     np.random.seed(9)
     n = 8
     dates_start = pd.date_range("2022-03-31", periods=n, freq="QE")
-    dates_end   = pd.date_range("2022-06-30", periods=n, freq="QE")
+    dates_end = pd.date_range("2022-06-30", periods=n, freq="QE")
     return pd.DataFrame({
         "start_date": dates_start,
         "end_date":   dates_end,
@@ -78,52 +78,57 @@ class TestBuildLs:
         assert result.iloc[0]["ls_return"] < 0
 
 
+def _rf_q(n, rate=0.005):
+    """Constant quarterly rf Series of length n for test use (rate=0.005 ≈ 2% p.a.)."""
+    return pd.Series(np.full(n, rate))
+
+
 # ── ann_stats ─────────────────────────────────────────────────────────────────
 
 class TestLsAnnStats:
     def test_returns_dict(self):
         s = pd.Series([0.03, -0.02, 0.05, 0.01, -0.03, 0.04])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert isinstance(result, dict)
 
     def test_required_keys(self):
         s = pd.Series([0.03, -0.02, 0.05, 0.01])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         for key in ["ann_ret", "ann_vol", "sharpe", "sortino", "hit_rate", "max_dd"]:
             assert key in result
 
     def test_hit_rate_between_0_and_1(self):
         s = pd.Series([0.03, -0.02, 0.05, 0.01, -0.03, 0.04])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert 0 <= result["hit_rate"] <= 1
 
     def test_hit_rate_all_positive(self):
         s = pd.Series([0.02, 0.03, 0.04, 0.05])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert result["hit_rate"] == pytest.approx(1.0)
 
     def test_hit_rate_all_negative(self):
         s = pd.Series([-0.02, -0.03, -0.04, -0.05])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert result["hit_rate"] == pytest.approx(0.0)
 
     def test_max_dd_is_non_negative(self):
         s = pd.Series([0.05, -0.10, 0.03, -0.05, 0.08])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert result["max_dd"] >= 0
 
     def test_max_dd_zero_for_monotone_increasing(self):
         s = pd.Series([0.01, 0.02, 0.03, 0.04])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert result["max_dd"] == pytest.approx(0.0, abs=1e-9)
 
     def test_ann_ret_formula(self):
         s = pd.Series([0.05, 0.05, 0.05, 0.05])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         expected = (1.05 ** 4) - 1
         assert result["ann_ret"] == pytest.approx(expected)
 
     def test_sortino_with_mixed_returns(self):
         s = pd.Series([0.05, -0.03, 0.08, -0.02, 0.04, -0.01])
-        result = s09.ann_stats(s)
+        result = s09.ann_stats(s, _rf_q(len(s)))
         assert not np.isnan(result["sortino"])

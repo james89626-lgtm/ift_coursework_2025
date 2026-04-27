@@ -91,11 +91,11 @@ class TestBuildBufferedMemberships:
                          "gics_sector": "Technology"})
         # Period 2 scores: SYM06-10 → ranks 0-4; SYM00-02 → ranks 5-7; SYM03-05 → ranks 8-10
         p2_scores = {}
-        for j, sym in enumerate([f"SYM{i:02d}" for i in [6,7,8,9,10]]):
-            p2_scores[sym] = 1.0 - j * 0.04     # 1.0, 0.96, 0.92, 0.88, 0.84
-        for j, sym in enumerate([f"SYM{i:02d}" for i in [0,1,2]]):
-            p2_scores[sym] = 0.80 - j * 0.04    # 0.80, 0.76, 0.72
-        for j, sym in enumerate([f"SYM{i:02d}" for i in [3,4,5]]):
+        for j, sym in enumerate([f"SYM{i:02d}" for i in [6, 7, 8, 9, 10]]):
+            p2_scores[sym] = 1.0 - j * 0.04    # 1.0, 0.96, 0.92, 0.88, 0.84
+        for j, sym in enumerate([f"SYM{i:02d}" for i in [0, 1, 2]]):
+            p2_scores[sym] = 0.80 - j * 0.04   # 0.80, 0.76, 0.72
+        for j, sym in enumerate([f"SYM{i:02d}" for i in [3, 4, 5]]):
             p2_scores[sym] = 0.68 - j * 0.04    # 0.68, 0.64, 0.60
         for i in range(11, n):
             p2_scores[f"SYM{i:02d}"] = 0.56 - (i-11) * 0.03
@@ -221,7 +221,12 @@ class TestBufferComputeTurnover:
 
 class TestSummary:
     def _make_ret_df(self, returns):
-        return pd.DataFrame({"net_return": returns})
+        # start_date required — use real lookup-table dates (2022-03-31 … onwards)
+        dates = [
+            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i)
+            for i in range(len(returns))
+        ]
+        return pd.DataFrame({"net_return": returns, "start_date": dates})
 
     def test_returns_dict(self):
         ret_df = self._make_ret_df([0.02, 0.03, -0.01, 0.05])

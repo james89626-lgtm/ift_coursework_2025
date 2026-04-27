@@ -34,8 +34,8 @@ CHARTS = BASE / "results" / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
 # ── Risk-free rate ────────────────────────────────────────────────────────────
-# Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025 = 2.14%
-RISK_FREE_ANNUAL = 0.0214
+# Period-varying 3-month T-bill yield (FRED DGS3MO) — see scripts/_rf_rates.py
+from _rf_rates import rf_quarterly_series  # noqa: E402
 
 STOCK_CSV = RESULTS / "stock_returns_10year.csv"
 TC_RT = 0.004  # round-trip transaction cost
@@ -136,11 +136,14 @@ def print_performance_table(df: pd.DataFrame, ic_df: pd.DataFrame):
         period_net = q_df.groupby("start_date")["net_return"].mean()
         ann_ret = (1 + period_net.mean()) ** 4 - 1
         ann_vol = period_net.std(ddof=1) * np.sqrt(4)
-        sharpe = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
-        # Sortino: downside deviation = RMS of returns below zero, annualised
-        downside = np.minimum(period_net, 0)
-        down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
-        sortino = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+        rf_q = rf_quarterly_series(period_net.index)
+        excess = period_net.values - rf_q.values
+        ann_excess = float(np.mean(excess)) * 4
+        sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
+        # Sortino: downside deviation of excess returns below Rf, annualised
+        downside = np.minimum(excess, 0)
+        down_dev = np.sqrt(np.mean(downside**2)) * np.sqrt(4)
+        sortino = ann_excess / down_dev if down_dev > 0 else np.nan
         hit_rate = (period_net > 0).mean()
         rows.append(
             {
@@ -197,10 +200,13 @@ def save_performance_table_png(df: pd.DataFrame, ic_df: pd.DataFrame):  # pragma
         period_net = q_df.groupby("start_date")["net_return"].mean()
         ann_ret = (1 + period_net.mean()) ** 4 - 1
         ann_vol = period_net.std(ddof=1) * np.sqrt(4)
-        sharpe = (ann_ret - RISK_FREE_ANNUAL) / ann_vol if ann_vol > 0 else np.nan
-        downside = np.minimum(period_net, 0)
-        down_dev = np.sqrt((downside**2).mean()) * np.sqrt(4)
-        sortino = (ann_ret - RISK_FREE_ANNUAL) / down_dev if down_dev > 0 else np.nan
+        rf_q = rf_quarterly_series(period_net.index)
+        excess = period_net.values - rf_q.values
+        ann_excess = float(np.mean(excess)) * 4
+        sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
+        downside = np.minimum(excess, 0)
+        down_dev = np.sqrt(np.mean(downside**2)) * np.sqrt(4)
+        sortino = ann_excess / down_dev if down_dev > 0 else np.nan
         hit_rate = (period_net > 0).mean()
         rows_data.append(
             [
@@ -223,7 +229,7 @@ def save_performance_table_png(df: pd.DataFrame, ic_df: pd.DataFrame):  # pragma
         headers=["Quintile", "Ann. Return", "Ann. Vol", "Sharpe", "Sortino", "Hit Rate"],
         rows=rows_data,
         title="Quintile Performance Summary  (40 quarters, Dec 2015–Dec 2025)\n"
-        "Net of 0.4% TC  |  Rf = 2.14% p.a.",
+        "Net of 0.4% TC  |  Rf = 3mo T-bill",
         filepath=CHARTS / "03b_performance_summary_table.png",
         col_widths=[1.2, 1.5, 1.4, 1.2, 1.2, 1.2],
         highlight_rows=[0],  # Q1

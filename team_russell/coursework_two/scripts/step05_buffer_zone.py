@@ -46,7 +46,7 @@ EXIT_PCT = 0.25  # must fall below top 25% to exit buffered Q1
 TC_RT = 0.004
 
 # Mean annualised 3-month T-bill yield (^IRX) over Dec 2015 – Dec 2025
-RISK_FREE_ANNUAL = 0.0214
+from _rf_rates import rf_quarterly_series  # noqa: E402
 
 
 # ── Load data ─────────────────────────────────────────────────────────────────
@@ -154,10 +154,13 @@ def summary(ret_df: pd.DataFrame) -> dict:
     r = ret_df["net_return"]
     ann = (1 + r.mean()) ** 4 - 1
     vol = r.std(ddof=1) * np.sqrt(4)
+    rf_q = rf_quarterly_series(ret_df["start_date"])
+    excess = r.values - rf_q.values
+    ann_excess = float(np.mean(excess)) * 4
     return {
         "ann_return": ann,
         "ann_vol": vol,
-        "sharpe": (ann - RISK_FREE_ANNUAL) / vol if vol > 0 else np.nan,
+        "sharpe": ann_excess / vol if vol > 0 else np.nan,
         "cum": (1 + r).prod() - 1,
     }
 
