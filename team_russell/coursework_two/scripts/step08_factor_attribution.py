@@ -23,12 +23,13 @@ Usage:
 """
 
 import sys
-from pathlib import Path
 import warnings
-import numpy as np
-import pandas as pd
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import numpy as np
+import pandas as pd
 import seaborn as sns
 
 sys.path.insert(0, str(Path(__file__).parent))

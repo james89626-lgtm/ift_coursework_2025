@@ -13,12 +13,13 @@ Usage:
     poetry run python ../coursework_two/scripts/step07_final_charts.py
 """
 
-from pathlib import Path
 import warnings
-import numpy as np
-import pandas as pd
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import numpy as np
+import pandas as pd
 import seaborn as sns
 
 warnings.filterwarnings("ignore")

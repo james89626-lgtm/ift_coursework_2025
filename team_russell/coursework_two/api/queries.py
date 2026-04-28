@@ -4,8 +4,15 @@ DuckDB reads the CSV files directly — no ETL step needed.
 All queries return plain dicts/lists for FastAPI to serialise.
 """
 
+import sys
 from pathlib import Path
+
 import duckdb
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+from _rf_rates import mean_rf_annual, rf_quarterly_series  # noqa: E402
 
 RESULTS = Path(__file__).parent.parent / "results"
 
@@ -15,7 +22,7 @@ TURNOVER    = str(RESULTS / "turnover.csv")
 BENCHMARK   = str(RESULTS / "benchmark_comparison.csv")
 
 TC_RT = 0.004  # round-trip transaction cost
-RISK_FREE_ANNUAL = 0.0214  # mean annualised 3-month T-bill yield Dec 2015–Dec 2025
+RISK_FREE_ANNUAL = mean_rf_annual()  # mean 3mo T-bill (FRED DGS3MO) Dec 2015–Sep 2025
 
 
 def _conn():
@@ -26,46 +33,54 @@ def _conn():
 # ── Performance ───────────────────────────────────────────────────────────────
 
 def get_quintile_summary() -> list[dict]:
-    """Annualised net return, vol, Sharpe and hit rate per quintile (10-year)."""
+    """Annualised net return, vol, Sharpe and hit rate per quintile (10-year).
+
+    Sharpe is computed using time-varying 3mo T-bill rates (FRED DGS3MO) to
+    match the pipeline methodology: excess_q = r_q - rf_q per quarter,
+    Sharpe = mean(excess_q) * 4 / ann_vol.
+    """
     con = _conn()
+    # Fetch per-period returns so Python can apply time-varying Rf
     rows = con.execute(f"""
-        WITH period_avg AS (
-            SELECT
-                start_date,
-                end_date,
-                CAST(quintile AS INTEGER) AS quintile,
-                AVG(gross_return) - {TC_RT} AS net_return
-            FROM read_csv_auto('{RETURNS_10Y}')
-            WHERE quintile IS NOT NULL
-            GROUP BY start_date, end_date, quintile
-        ),
-        stats AS (
-            SELECT
-                quintile,
-                COUNT(*)                             AS n_periods,
-                AVG(net_return)                      AS avg_quarterly_net,
-                STDDEV(net_return)                   AS std_quarterly,
-                POW(1 + AVG(net_return), 4) - 1            AS ann_net_return,
-                STDDEV(net_return) * SQRT(4)         AS ann_vol,
-                SUM(CASE WHEN net_return > 0 THEN 1 ELSE 0 END) * 1.0
-                    / COUNT(*)                       AS hit_rate
-            FROM period_avg
-            GROUP BY quintile
-        )
         SELECT
-            quintile,
-            n_periods,
-            ROUND(avg_quarterly_net * 100, 3)   AS avg_quarterly_net_pct,
-            ROUND(ann_net_return * 100, 2)       AS ann_net_return_pct,
-            ROUND(ann_vol * 100, 2)              AS ann_vol_pct,
-            ROUND((ann_net_return - {RISK_FREE_ANNUAL}) / ann_vol, 3)   AS sharpe_ratio,
-            ROUND(hit_rate * 100, 1)             AS hit_rate_pct
-        FROM stats
-        ORDER BY quintile
+            CAST(quintile AS INTEGER) AS quintile,
+            start_date,
+            AVG(gross_return) - {TC_RT} AS net_return,
+            SUM(CASE WHEN gross_return - {TC_RT} > 0 THEN 1 ELSE 0 END) * 1.0
+                / COUNT(*) AS pos_frac
+        FROM read_csv_auto('{RETURNS_10Y}')
+        WHERE quintile IS NOT NULL
+        GROUP BY quintile, start_date
+        ORDER BY quintile, start_date
     """).fetchall()
-    cols = ["quintile","n_periods","avg_quarterly_net_pct",
-            "ann_net_return_pct","ann_vol_pct","sharpe_ratio","hit_rate_pct"]
-    return [dict(zip(cols, r)) for r in rows]
+
+    df = pd.DataFrame(rows, columns=["quintile", "start_date", "net_return", "pos_frac"])
+    df["start_date"] = pd.to_datetime(df["start_date"])
+
+    result = []
+    for q, grp in df.groupby("quintile"):
+        r = grp["net_return"]
+        ann_ret = (1 + r.mean()) ** 4 - 1
+        ann_vol = r.std(ddof=1) * np.sqrt(4)
+        rf_q = rf_quarterly_series(grp["start_date"])
+        excess = r.values - rf_q.values
+        ann_excess = float(np.mean(excess)) * 4
+        sharpe = ann_excess / ann_vol if ann_vol > 0 else np.nan
+        downside = np.minimum(excess, 0)
+        down_dev = np.sqrt(np.mean(downside ** 2)) * np.sqrt(4)
+        sortino = ann_excess / down_dev if down_dev > 0 else np.nan
+        hit_rate = (r > 0).mean()
+        result.append({
+            "quintile":              int(q),
+            "n_periods":             len(r),
+            "avg_quarterly_net_pct": round(float(r.mean()) * 100, 3),
+            "ann_net_return_pct":    round(ann_ret * 100, 2),
+            "ann_vol_pct":           round(ann_vol * 100, 2),
+            "sharpe_ratio":          round(sharpe, 3),
+            "sortino_ratio":         round(sortino, 3),
+            "hit_rate_pct":          round(hit_rate * 100, 1),
+        })
+    return result
 
 
 def get_annual_performance() -> list[dict]:
@@ -117,7 +132,7 @@ def get_summary_stats() -> dict:
     annual = get_annual_performance()
     years_positive = sum(1 for y in annual if (y["spread_pct"] or 0) > 0)
     return {
-        "model":            "3-Factor (Value 40% + Quality 40% + Momentum 20%)",
+        "model":            "3-Factor (Value 35% + Quality 35% + Momentum 30%)",
         "backtest_periods": q1["n_periods"],
         "backtest_start":   "2015-12-31",
         "backtest_end":     "2025-12-31",
@@ -216,11 +231,12 @@ def get_stocks_by_date_quintile(date: str, quintile: int | None = None,
             symbol,
             start_date,
             end_date,
-            CAST(quintile AS INTEGER)           AS quintile,
-            ROUND(composite_score, 4)         AS composite_score,
-            ROUND(value_score, 4)               AS value_score,
-            ROUND(quality_score, 4)             AS quality_score,
-            ROUND(gross_return * 100, 2)        AS gross_return_pct,
+            CAST(quintile AS INTEGER)                AS quintile,
+            ROUND(composite_score, 4)                AS composite_score,
+            ROUND(value_score, 4)                    AS value_score,
+            ROUND(quality_score, 4)                  AS quality_score,
+            ROUND(momentum_score, 4)                 AS momentum_score,
+            ROUND(gross_return * 100, 2)             AS gross_return_pct,
             ROUND((gross_return - {TC_RT}) * 100, 2) AS net_return_pct
         FROM read_csv_auto('{RETURNS_10Y}')
         WHERE {where}
@@ -229,5 +245,5 @@ def get_stocks_by_date_quintile(date: str, quintile: int | None = None,
         LIMIT {limit}
     """).fetchall()
     cols = ["symbol","start_date","end_date","quintile","composite_score",
-            "value_score","quality_score","gross_return_pct","net_return_pct"]
+            "value_score","quality_score","momentum_score","gross_return_pct","net_return_pct"]
     return [dict(zip(cols, r)) for r in rows]

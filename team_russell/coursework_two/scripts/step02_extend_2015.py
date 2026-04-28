@@ -69,6 +69,7 @@ BATCH_SIZE = 50
 BATCH_SLEEP = 2
 TC_RT = 0.004  # 0.4% round-trip transaction cost
 from _rf_rates import rf_quarterly_series  # noqa: E402
+
 WINSOR_LO = 0.05
 WINSOR_HI = 0.95
 SMALL_SECTOR_MIN = 5

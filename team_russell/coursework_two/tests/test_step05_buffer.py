@@ -3,38 +3,44 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step05_buffer_zone as s05
 
-
 # ── shared fixture ────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def buffer_df():
     """6 periods, 50 stocks per period across 5 quintiles."""
     np.random.seed(42)
-    periods = [(pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
-                pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i))
-               for i in range(6)]
+    periods = [
+        (
+            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
+            pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i),
+        )
+        for i in range(6)
+    ]
     rows = []
     for s, e in periods:
         scores = np.random.randn(50)
         for i, score in enumerate(scores):
             gross = np.random.uniform(-0.05, 0.12)
-            rows.append({
-                "symbol":          f"SYM{i:03d}",
-                "start_date":      s,
-                "end_date":        e,
-                "quintile":        (i // 10) + 1,
-                "composite_score": score,
-                "gross_return":    gross,
-                "net_return":      gross - 0.004,
-                "gics_sector":     "Technology",
-            })
+            rows.append(
+                {
+                    "symbol": f"SYM{i:03d}",
+                    "start_date": s,
+                    "end_date": e,
+                    "quintile": (i // 10) + 1,
+                    "composite_score": score,
+                    "gross_return": gross,
+                    "net_return": gross - 0.004,
+                    "gics_sector": "Technology",
+                }
+            )
     return pd.DataFrame(rows)
 
 
 # ── build_buffered_memberships ────────────────────────────────────────────────
+
 
 class TestBuildBufferedMemberships:
     def test_returns_dict(self, buffer_df):
@@ -84,32 +90,46 @@ class TestBuildBufferedMemberships:
         p1_scores = {f"SYM{i:02d}": 1.0 - i * 0.033 for i in range(n)}
         for i in range(n):
             sym = f"SYM{i:02d}"
-            rows.append({"symbol": sym, "start_date": d1, "end_date": e1,
-                         "quintile": 1 if i < 6 else 5,
-                         "composite_score": p1_scores[sym],
-                         "gross_return": 0.02, "net_return": 0.016,
-                         "gics_sector": "Technology"})
+            rows.append(
+                {
+                    "symbol": sym,
+                    "start_date": d1,
+                    "end_date": e1,
+                    "quintile": 1 if i < 6 else 5,
+                    "composite_score": p1_scores[sym],
+                    "gross_return": 0.02,
+                    "net_return": 0.016,
+                    "gics_sector": "Technology",
+                }
+            )
         # Period 2 scores: SYM06-10 → ranks 0-4; SYM00-02 → ranks 5-7; SYM03-05 → ranks 8-10
         p2_scores = {}
         for j, sym in enumerate([f"SYM{i:02d}" for i in [6, 7, 8, 9, 10]]):
-            p2_scores[sym] = 1.0 - j * 0.04    # 1.0, 0.96, 0.92, 0.88, 0.84
+            p2_scores[sym] = 1.0 - j * 0.04  # 1.0, 0.96, 0.92, 0.88, 0.84
         for j, sym in enumerate([f"SYM{i:02d}" for i in [0, 1, 2]]):
-            p2_scores[sym] = 0.80 - j * 0.04   # 0.80, 0.76, 0.72
+            p2_scores[sym] = 0.80 - j * 0.04  # 0.80, 0.76, 0.72
         for j, sym in enumerate([f"SYM{i:02d}" for i in [3, 4, 5]]):
-            p2_scores[sym] = 0.68 - j * 0.04    # 0.68, 0.64, 0.60
+            p2_scores[sym] = 0.68 - j * 0.04  # 0.68, 0.64, 0.60
         for i in range(11, n):
-            p2_scores[f"SYM{i:02d}"] = 0.56 - (i-11) * 0.03
+            p2_scores[f"SYM{i:02d}"] = 0.56 - (i - 11) * 0.03
         for i in range(n):
             sym = f"SYM{i:02d}"
-            rows.append({"symbol": sym, "start_date": d2, "end_date": e2,
-                         "quintile": 1 if i < 6 else 5,
-                         "composite_score": p2_scores[sym],
-                         "gross_return": 0.02, "net_return": 0.016,
-                         "gics_sector": "Technology"})
+            rows.append(
+                {
+                    "symbol": sym,
+                    "start_date": d2,
+                    "end_date": e2,
+                    "quintile": 1 if i < 6 else 5,
+                    "composite_score": p2_scores[sym],
+                    "gross_return": 0.02,
+                    "net_return": 0.016,
+                    "gics_sector": "Technology",
+                }
+            )
         df = pd.DataFrame(rows)
         result = s05.build_buffered_memberships(df)
         d2_key = sorted(result.keys())[1]
-        target = round(n * 0.20)   # 6
+        target = round(n * 0.20)  # 6
         # Cap = 7.8 → result should be trimmed to ≤ target (6 or 7)
         assert len(result[d2_key]) <= int(target * 1.3) + 1
 
@@ -121,15 +141,18 @@ class TestBuildBufferedMemberships:
             prev = result[dates[i - 1]]
             curr = result[dates[i]]
             new_entrants = curr - prev
-            period_df = (buffer_df[buffer_df["start_date"] == dates[i]]
-                         .sort_values("composite_score", ascending=False)
-                         .reset_index(drop=True))
+            period_df = (
+                buffer_df[buffer_df["start_date"] == dates[i]]
+                .sort_values("composite_score", ascending=False)
+                .reset_index(drop=True)
+            )
             n = len(period_df)
             top_15pct = set(period_df.head(round(n * s05.ENTRY_PCT))["symbol"])
             assert new_entrants.issubset(top_15pct)
 
 
 # ── compute_returns ───────────────────────────────────────────────────────────
+
 
 class TestComputeReturns:
     def test_returns_dataframe(self, buffer_df):
@@ -166,22 +189,25 @@ class TestComputeReturns:
         e2 = pd.Timestamp("2022-09-30")
         # Period 1 membership: 3 stocks (< 5 → should be skipped)
         memberships = {d1: {"A", "B", "C"}}
-        df = pd.DataFrame({
-            "symbol":          ["A", "B", "C", "D", "E"],
-            "start_date":      [d1, d1, d1, d2, d2],
-            "end_date":        [e1, e1, e1, e2, e2],
-            "quintile":        [1, 1, 1, 1, 1],
-            "composite_score": [0.9, 0.8, 0.7, 0.6, 0.5],
-            "gross_return":    [0.02, 0.03, 0.01, 0.04, 0.02],
-            "net_return":      [0.016, 0.026, 0.006, 0.036, 0.016],
-            "gics_sector":     ["Tech"] * 5,
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["A", "B", "C", "D", "E"],
+                "start_date": [d1, d1, d1, d2, d2],
+                "end_date": [e1, e1, e1, e2, e2],
+                "quintile": [1, 1, 1, 1, 1],
+                "composite_score": [0.9, 0.8, 0.7, 0.6, 0.5],
+                "gross_return": [0.02, 0.03, 0.01, 0.04, 0.02],
+                "net_return": [0.016, 0.026, 0.006, 0.036, 0.016],
+                "gics_sector": ["Tech"] * 5,
+            }
+        )
         result = s05.compute_returns(memberships, df)
         # Period 1 has only 3 portfolio members → skipped; period 2 has 0 → skipped
         assert len(result) == 0
 
 
 # ── compute_turnover ──────────────────────────────────────────────────────────
+
 
 class TestBufferComputeTurnover:
     def test_returns_dataframe(self, buffer_df):
@@ -219,12 +245,12 @@ class TestBufferComputeTurnover:
 
 # ── summary ───────────────────────────────────────────────────────────────────
 
+
 class TestSummary:
     def _make_ret_df(self, returns):
         # start_date required — use real lookup-table dates (2022-03-31 … onwards)
         dates = [
-            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i)
-            for i in range(len(returns))
+            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i) for i in range(len(returns))
         ]
         return pd.DataFrame({"net_return": returns, "start_date": dates})
 

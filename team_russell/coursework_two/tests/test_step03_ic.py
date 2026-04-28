@@ -3,11 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step03_ic_analysis as s03
 
-
 # ── compute_ic ────────────────────────────────────────────────────────────────
+
 
 class TestComputeIc:
     def _make_df(self, n_periods=4, n_stocks=30, seed=0):
@@ -23,13 +22,15 @@ class TestComputeIc:
             scores = np.random.randn(n_stocks)
             returns = scores * 0.02 + np.random.randn(n_stocks) * 0.05
             for i in range(n_stocks):
-                rows.append({
-                    "start_date":      pd.Timestamp(s),
-                    "end_date":        pd.Timestamp(e),
-                    "composite_score": scores[i],
-                    "gross_return":    returns[i],
-                    "quintile":        (i % 5) + 1,
-                })
+                rows.append(
+                    {
+                        "start_date": pd.Timestamp(s),
+                        "end_date": pd.Timestamp(e),
+                        "composite_score": scores[i],
+                        "gross_return": returns[i],
+                        "quintile": (i % 5) + 1,
+                    }
+                )
         return pd.DataFrame(rows)
 
     def test_returns_dataframe(self):
@@ -67,13 +68,15 @@ class TestComputeIc:
             scores = np.linspace(-2, 2, 50)
             returns = scores * 0.05 + np.random.randn(50) * 0.01
             for i in range(50):
-                rows.append({
-                    "start_date":      s,
-                    "end_date":        e,
-                    "composite_score": scores[i],
-                    "gross_return":    returns[i],
-                    "quintile":        (i % 5) + 1,
-                })
+                rows.append(
+                    {
+                        "start_date": s,
+                        "end_date": e,
+                        "composite_score": scores[i],
+                        "gross_return": returns[i],
+                        "quintile": (i % 5) + 1,
+                    }
+                )
         df = pd.DataFrame(rows)
         result = s03.compute_ic(df)
         assert result["ic"].mean() > 0
@@ -92,21 +95,25 @@ class TestComputeIc:
         # 4 stocks in period 1 → skipped; 30 stocks in period 2 → included
         rows = []
         for i in range(4):
-            rows.append({
-                "start_date": pd.Timestamp("2022-03-31"),
-                "end_date":   pd.Timestamp("2022-06-30"),
-                "composite_score": float(i),
-                "gross_return":    float(i) * 0.01,
-                "quintile":        (i % 5) + 1,
-            })
+            rows.append(
+                {
+                    "start_date": pd.Timestamp("2022-03-31"),
+                    "end_date": pd.Timestamp("2022-06-30"),
+                    "composite_score": float(i),
+                    "gross_return": float(i) * 0.01,
+                    "quintile": (i % 5) + 1,
+                }
+            )
         for i in range(30):
-            rows.append({
-                "start_date": pd.Timestamp("2022-06-30"),
-                "end_date":   pd.Timestamp("2022-09-30"),
-                "composite_score": float(i),
-                "gross_return":    float(i) * 0.02,
-                "quintile":        (i % 5) + 1,
-            })
+            rows.append(
+                {
+                    "start_date": pd.Timestamp("2022-06-30"),
+                    "end_date": pd.Timestamp("2022-09-30"),
+                    "composite_score": float(i),
+                    "gross_return": float(i) * 0.02,
+                    "quintile": (i % 5) + 1,
+                }
+            )
         df = pd.DataFrame(rows)
         result = s03.compute_ic(df)
         # Only the second period should appear — first skipped due to < 10 stocks
@@ -115,6 +122,7 @@ class TestComputeIc:
 
 
 # ── print_performance_table (smoke test) ──────────────────────────────────────
+
 
 class TestPrintPerformanceTable:
     def _make_inputs(self):
@@ -128,24 +136,28 @@ class TestPrintPerformanceTable:
             for q in range(1, 6):
                 for i in range(10):
                     gross = np.random.uniform(-0.05, 0.10)
-                    rows.append({
-                        "start_date":      pd.Timestamp(s),
-                        "end_date":        pd.Timestamp(e),
-                        "quintile":        q,
-                        "composite_score": np.random.randn(),
-                        "gross_return":    gross,
-                        "net_return":      gross - 0.004,
-                    })
+                    rows.append(
+                        {
+                            "start_date": pd.Timestamp(s),
+                            "end_date": pd.Timestamp(e),
+                            "quintile": q,
+                            "composite_score": np.random.randn(),
+                            "gross_return": gross,
+                            "net_return": gross - 0.004,
+                        }
+                    )
         df = pd.DataFrame(rows)
         scores = np.random.randn(len(periods))
-        ic_df = pd.DataFrame({
-            "start_date": [pd.Timestamp(p[0]) for p in periods],
-            "end_date":   [pd.Timestamp(p[1]) for p in periods],
-            "ic":         scores,
-            "p_value":    [0.1, 0.4],
-            "n_stocks":   [50, 50],
-            "significant": [False, False],
-        })
+        ic_df = pd.DataFrame(
+            {
+                "start_date": [pd.Timestamp(p[0]) for p in periods],
+                "end_date": [pd.Timestamp(p[1]) for p in periods],
+                "ic": scores,
+                "p_value": [0.1, 0.4],
+                "n_stocks": [50, 50],
+                "significant": [False, False],
+            }
+        )
         return df, ic_df
 
     def test_does_not_raise(self, capsys):

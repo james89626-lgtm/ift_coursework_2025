@@ -14,6 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 # ── Shared DataFrames ─────────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def sample_returns():
     """
@@ -33,19 +34,21 @@ def sample_returns():
         for q in range(1, 6):
             for i in range(10):
                 gross = np.random.uniform(-0.05, 0.15)
-                rows.append({
-                    "symbol":          f"Q{q}SYM{i:02d}",
-                    "start_date":      pd.Timestamp(s),
-                    "end_date":        pd.Timestamp(e),
-                    "quintile":        q,
-                    "composite_score": np.random.randn(),
-                    "value_score":     np.random.uniform(0, 1),
-                    "quality_score":   np.random.uniform(0, 1),
-                    "momentum_score":  np.random.randn(),
-                    "gross_return":    gross,
-                    "net_return":      gross - 0.004,
-                    "gics_sector":     sectors[i % len(sectors)],
-                })
+                rows.append(
+                    {
+                        "symbol": f"Q{q}SYM{i:02d}",
+                        "start_date": pd.Timestamp(s),
+                        "end_date": pd.Timestamp(e),
+                        "quintile": q,
+                        "composite_score": np.random.randn(),
+                        "value_score": np.random.uniform(0, 1),
+                        "quality_score": np.random.uniform(0, 1),
+                        "momentum_score": np.random.randn(),
+                        "gross_return": gross,
+                        "net_return": gross - 0.004,
+                        "gics_sector": sectors[i % len(sectors)],
+                    }
+                )
     return pd.DataFrame(rows)
 
 

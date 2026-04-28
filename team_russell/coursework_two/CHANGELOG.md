@@ -9,6 +9,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.5.0] — 2026-04-28
+
+### Fixed
+- `api/queries.py`: `get_quintile_summary()` now computes Sharpe and Sortino in
+  Python using `rf_quarterly_series()` (time-varying per-period Rf) instead of
+  the incorrect SQL formula `(ann_return − mean_rf) / ann_vol`; displayed Sharpe
+  was 0.699 vs correct 0.660.
+- `api/queries.py`: `RISK_FREE_ANNUAL` now sourced from `mean_rf_annual()` rather
+  than hardcoded `0.0214`.
+- `api/queries.py`: model string corrected from `40%+40%+20%` to `35%+35%+30%`.
+- `api/queries.py`: `get_stocks_by_date_quintile()` now returns `momentum_score`.
+- `dashboard/app.py`: sidebar factor weights corrected to `35% · 35% · 30%`.
+- `dashboard/app.py`: benchmark error message corrected to `step06_benchmark.py`.
+- `dashboard/app.py`: Overview KPI card relabelled from "IC Hit Rate" to
+  "Q1 Hit Rate" (was showing Q1 portfolio hit rate, not IC hit rate).
+- `dashboard/app.py`: benchmark KPI row Sharpe now uses `rf_quarterly_series()`
+  per quarter instead of fixed `mean_rf_annual()`.
+- `dashboard/app.py`: Stock Browser now displays `Momentum` score column.
+- `dashboard/app.py`: quintile and IC table row highlight colours replaced with
+  dark-mode-compatible tints (`#1c3d5a` / `#5c2010`) — pastel colours were
+  unreadable against white text in Streamlit dark theme.
+
+### Added
+- `api/queries.py`: `get_quintile_summary()` now also returns `sortino_ratio`
+  per quintile.
+- `dashboard/app.py`: Performance page quintile table now shows Sortino Ratio column.
+
+---
+
 ## [0.4.0] — 2026-04-27
 
 ### Added

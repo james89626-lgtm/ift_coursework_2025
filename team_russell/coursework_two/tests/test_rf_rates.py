@@ -1,16 +1,17 @@
 """Tests for _rf_rates.py — mean_rf_annual, get_rf_annual, get_rf_quarterly, rf_quarterly_series."""
 
+import os
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
-import sys
-import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import _rf_rates as rf
 
-
 # ── mean_rf_annual ────────────────────────────────────────────────────────────
+
 
 class TestMeanRfAnnual:
     def test_returns_float(self):
@@ -30,6 +31,7 @@ class TestMeanRfAnnual:
 
 
 # ── get_rf_annual ─────────────────────────────────────────────────────────────
+
 
 class TestGetRfAnnual:
     def test_known_date_string(self):
@@ -67,6 +69,7 @@ class TestGetRfAnnual:
 
 # ── get_rf_quarterly ──────────────────────────────────────────────────────────
 
+
 class TestGetRfQuarterly:
     def test_equals_annual_divided_by_four(self):
         annual = rf.get_rf_annual("2023-06-30")
@@ -84,6 +87,7 @@ class TestGetRfQuarterly:
 
 
 # ── rf_quarterly_series ───────────────────────────────────────────────────────
+
 
 class TestRfQuarterlySeries:
     def test_accepts_pd_index(self):

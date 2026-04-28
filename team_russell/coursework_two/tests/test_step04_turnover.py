@@ -3,11 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step04_turnover as s04
 
-
 # ── compute_turnover ──────────────────────────────────────────────────────────
+
 
 class TestComputeTurnover:
     def _make_df(self, memberships_by_period):
@@ -18,14 +17,16 @@ class TestComputeTurnover:
             end = dates[i + 1] if i + 1 < len(dates) else d + pd.DateOffset(months=3)
             symbols = memberships_by_period[d]
             for sym in symbols:
-                rows.append({
-                    "start_date": d,
-                    "end_date":   end,
-                    "symbol":     sym,
-                    "quintile":   1,
-                    "gross_return": 0.02,
-                    "net_return":   0.016,
-                })
+                rows.append(
+                    {
+                        "start_date": d,
+                        "end_date": end,
+                        "symbol": sym,
+                        "quintile": 1,
+                        "gross_return": 0.02,
+                        "net_return": 0.016,
+                    }
+                )
         return pd.DataFrame(rows)
 
     def test_zero_turnover_when_identical(self):
@@ -56,8 +57,7 @@ class TestComputeTurnover:
         assert 0 < result.iloc[0]["turnover_rate"] < 100
 
     def test_returns_one_fewer_rows_than_periods(self):
-        dates = [pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i)
-                 for i in range(4)]
+        dates = [pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i) for i in range(4)]
         d = {dt: [f"SYM{j}" for j in range(20)] for dt in dates}
         df = self._make_df(d)
         result = s04.compute_turnover(df)
@@ -66,14 +66,14 @@ class TestComputeTurnover:
     def test_has_required_columns(self):
         d1 = pd.Timestamp("2022-03-31")
         d2 = pd.Timestamp("2022-06-30")
-        df = self._make_df({d1: ["A", "B", "C", "D", "E"] * 4,
-                            d2: ["A", "B", "C", "D", "E"] * 4})
+        df = self._make_df({d1: ["A", "B", "C", "D", "E"] * 4, d2: ["A", "B", "C", "D", "E"] * 4})
         result = s04.compute_turnover(df)
         for col in ["turnover_rate"]:
             assert col in result.columns
 
 
 # ── compute_sector_weights ────────────────────────────────────────────────────
+
 
 class TestComputeSectorWeights:
     def _make_sector_df(self):
@@ -87,20 +87,23 @@ class TestComputeSectorWeights:
         for s, e in periods:
             for q in range(1, 6):
                 for i in range(10):
-                    rows.append({
-                        "start_date":  pd.Timestamp(s),
-                        "end_date":    pd.Timestamp(e),
-                        "symbol":      f"Q{q}SYM{i:02d}",
-                        "quintile":    q,
-                        "gross_return": 0.02,
-                        "net_return":  0.016,
-                    })
+                    rows.append(
+                        {
+                            "start_date": pd.Timestamp(s),
+                            "end_date": pd.Timestamp(e),
+                            "symbol": f"Q{q}SYM{i:02d}",
+                            "quintile": q,
+                            "gross_return": 0.02,
+                            "net_return": 0.016,
+                        }
+                    )
         return pd.DataFrame(rows)
 
     def _make_sector_map(self):
         sectors = ["Technology", "Financials", "Health Care", "Industrials", "Energy"]
-        return {f"Q{q}SYM{i:02d}": sectors[i % len(sectors)]
-                for q in range(1, 6) for i in range(10)}
+        return {
+            f"Q{q}SYM{i:02d}": sectors[i % len(sectors)] for q in range(1, 6) for i in range(10)
+        }
 
     def test_returns_dataframe(self):
         df = self._make_sector_df()
@@ -152,14 +155,16 @@ class TestComputeSectorWeights:
 
     def test_period_with_no_q1_stocks_skipped(self):
         # All stocks in Q5 — no quintile==1 rows → total_q1 == 0 → period skipped
-        df = pd.DataFrame({
-            "start_date":   [pd.Timestamp("2022-03-31")] * 10,
-            "end_date":     [pd.Timestamp("2022-06-30")] * 10,
-            "symbol":       [f"S{i}" for i in range(10)],
-            "quintile":     [5] * 10,   # all Q5, none Q1
-            "gross_return": [0.02] * 10,
-            "net_return":   [0.016] * 10,
-        })
+        df = pd.DataFrame(
+            {
+                "start_date": [pd.Timestamp("2022-03-31")] * 10,
+                "end_date": [pd.Timestamp("2022-06-30")] * 10,
+                "symbol": [f"S{i}" for i in range(10)],
+                "quintile": [5] * 10,  # all Q5, none Q1
+                "gross_return": [0.02] * 10,
+                "net_return": [0.016] * 10,
+            }
+        )
         sector_map = {f"S{i}": "Technology" for i in range(10)}
         result = s04.compute_sector_weights(df, sector_map)
         assert result.empty

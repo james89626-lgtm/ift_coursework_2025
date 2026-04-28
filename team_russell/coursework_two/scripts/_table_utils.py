@@ -15,7 +15,6 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-
 HEADER_COLOR = "#2166ac"  # blue
 HEADER_TEXT = "white"
 ALT_ROW_COLOR = "#eef2f7"  # light blue-grey

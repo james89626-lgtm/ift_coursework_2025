@@ -440,7 +440,9 @@ def main():  # pragma: no cover
         if col not in comp_df.columns:
             continue
         mask = comp_df[col].notna()
-        s = ann_stats(comp_df.loc[mask, col], rf_q=rf_quarterly_series(comp_df.loc[mask, "start_date"]))
+        s = ann_stats(
+            comp_df.loc[mask, col], rf_q=rf_quarterly_series(comp_df.loc[mask, "start_date"])
+        )
         perf_rows.append(
             [
                 label,

@@ -1,42 +1,46 @@
 """Tests for step07_final_charts.py — make_nav, shade_regimes, compute_annual_returns."""
 
+import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
 
-import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-
 import step07_final_charts as s07
 
-
 # ── shared fixture ────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def returns_df():
     """6-period returns DataFrame with 5 quintiles, 10 stocks each."""
     np.random.seed(7)
     periods = [
-        (pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
-         pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i))
+        (
+            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
+            pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i),
+        )
         for i in range(6)
     ]
     rows = []
     for s, e in periods:
         for q in range(1, 6):
             for i in range(10):
-                rows.append({
-                    "symbol":      f"Q{q}SYM{i:02d}",
-                    "start_date":  s,
-                    "end_date":    e,
-                    "quintile":    q,
-                    "gross_return": np.random.uniform(-0.05, 0.12),
-                })
+                rows.append(
+                    {
+                        "symbol": f"Q{q}SYM{i:02d}",
+                        "start_date": s,
+                        "end_date": e,
+                        "quintile": q,
+                        "gross_return": np.random.uniform(-0.05, 0.12),
+                    }
+                )
     return pd.DataFrame(rows)
 
 
 # ── make_nav ──────────────────────────────────────────────────────────────────
+
 
 class TestMakeNav:
     def test_returns_two_items(self, returns_df):
@@ -78,13 +82,15 @@ class TestMakeNav:
         rows = []
         for s, e in periods:
             for i in range(5):
-                rows.append({
-                    "symbol": f"SYM{i}",
-                    "start_date": s,
-                    "end_date": e,
-                    "quintile": 1,
-                    "gross_return": 0.10,  # 10% per quarter well above TC
-                })
+                rows.append(
+                    {
+                        "symbol": f"SYM{i}",
+                        "start_date": s,
+                        "end_date": e,
+                        "quintile": 1,
+                        "gross_return": 0.10,  # 10% per quarter well above TC
+                    }
+                )
         df = pd.DataFrame(rows)
         _, nav = s07.make_nav(df, quintile=1)
         assert nav[-1] > 100.0
@@ -98,13 +104,15 @@ class TestMakeNav:
         rows = []
         for s, e in periods:
             for i in range(5):
-                rows.append({
-                    "symbol": f"SYM{i}",
-                    "start_date": s,
-                    "end_date": e,
-                    "quintile": 1,
-                    "gross_return": -0.05,  # -5% gross + TC -> clearly negative net
-                })
+                rows.append(
+                    {
+                        "symbol": f"SYM{i}",
+                        "start_date": s,
+                        "end_date": e,
+                        "quintile": 1,
+                        "gross_return": -0.05,  # -5% gross + TC -> clearly negative net
+                    }
+                )
         df = pd.DataFrame(rows)
         _, nav = s07.make_nav(df, quintile=1)
         assert nav[-1] < 100.0
@@ -120,8 +128,16 @@ class TestMakeNav:
         """Net return should be gross - TC; verify NAV compounds net correctly."""
         s, e = pd.Timestamp("2022-03-31"), pd.Timestamp("2022-06-30")
         gross = 0.05
-        rows = [{"symbol": f"SYM{i}", "start_date": s, "end_date": e,
-                 "quintile": 1, "gross_return": gross} for i in range(5)]
+        rows = [
+            {
+                "symbol": f"SYM{i}",
+                "start_date": s,
+                "end_date": e,
+                "quintile": 1,
+                "gross_return": gross,
+            }
+            for i in range(5)
+        ]
         df = pd.DataFrame(rows)
         _, nav = s07.make_nav(df, quintile=1)
         expected_final = 100 * (1 + gross - s07.TC_RT)
@@ -134,6 +150,7 @@ class TestMakeNav:
 
 
 # ── shade_regimes ─────────────────────────────────────────────────────────────
+
 
 class TestShadeRegimes:
     def _make_ax(self):
@@ -185,6 +202,7 @@ class TestShadeRegimes:
 
 # ── compute_annual_returns ─────────────────────────────────────────────────────
 
+
 def _make_annual_df(year=2020, q1_gross=0.06, other_gross=0.04, n_quarters=4):
     """Build a minimal DataFrame for annual return tests.
 
@@ -201,13 +219,15 @@ def _make_annual_df(year=2020, q1_gross=0.06, other_gross=0.04, n_quarters=4):
         for quintile in range(1, 6):
             gross = q1_gross if quintile == 1 else other_gross
             for i in range(4):
-                rows.append({
-                    "symbol": f"Q{quintile}SYM{i}",
-                    "start_date": s,
-                    "end_date": e,
-                    "quintile": quintile,
-                    "gross_return": gross,
-                })
+                rows.append(
+                    {
+                        "symbol": f"Q{quintile}SYM{i}",
+                        "start_date": s,
+                        "end_date": e,
+                        "quintile": quintile,
+                        "gross_return": gross,
+                    }
+                )
     return pd.DataFrame(rows)
 
 
@@ -274,10 +294,15 @@ class TestComputeAnnualReturns:
         # 2000 is not in REGIMES dict → should produce no rows
         rows = []
         for i in range(5):
-            rows.append({
-                "symbol": f"SYM{i}", "start_date": pd.Timestamp("2000-01-01"),
-                "end_date": pd.Timestamp("2000-03-31"), "quintile": 1, "gross_return": 0.05,
-            })
+            rows.append(
+                {
+                    "symbol": f"SYM{i}",
+                    "start_date": pd.Timestamp("2000-01-01"),
+                    "end_date": pd.Timestamp("2000-03-31"),
+                    "quintile": 1,
+                    "gross_return": 0.05,
+                }
+            )
         df = pd.DataFrame(rows)
         result = s07.compute_annual_returns(df)
         assert len(result) == 0

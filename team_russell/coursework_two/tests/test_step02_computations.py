@@ -6,11 +6,10 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
-
 import step02_extend_2015 as s02
 
-
 # ── _clean ────────────────────────────────────────────────────────────────────
+
 
 class TestClean:
     def test_integer_returns_float(self):
@@ -47,6 +46,7 @@ class TestClean:
 
 # ── _assign_groups ────────────────────────────────────────────────────────────
 
+
 class TestAssignGroups:
     def test_large_sectors_kept(self):
         sectors = pd.Series(["Tech"] * 10 + ["Finance"] * 8)
@@ -80,6 +80,7 @@ class TestAssignGroups:
 
 
 # ── _winsorise ────────────────────────────────────────────────────────────────
+
 
 class TestWinsorise:
     def test_clips_upper_outlier(self):
@@ -116,6 +117,7 @@ class TestWinsorise:
 
 # ── _to_zscore ────────────────────────────────────────────────────────────────
 
+
 class TestToZscore:
     def test_output_length_matches_input(self):
         s = pd.Series(np.random.randn(20))
@@ -150,6 +152,7 @@ class TestToZscore:
 
 # ── sector_neutral_zscore ─────────────────────────────────────────────────────
 
+
 class TestSectorNeutralZscore:
     def test_output_length_matches_input(self):
         values = pd.Series(range(20), dtype=float)
@@ -165,8 +168,7 @@ class TestSectorNeutralZscore:
 
     def test_within_sector_monotonicity(self):
         # Within each sector, higher value → higher z-score
-        values = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0,
-                            10.0, 20.0, 30.0, 40.0, 50.0])
+        values = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0])
         sectors = pd.Series(["A"] * 5 + ["B"] * 5)
         result = s02.sector_neutral_zscore(values, sectors)
         assert result.iloc[0] < result.iloc[1] < result.iloc[2]
@@ -187,6 +189,7 @@ class TestSectorNeutralZscore:
 
 
 # ── _normalise_01 ─────────────────────────────────────────────────────────────
+
 
 class TestNormalise01:
     def test_min_is_zero(self):
@@ -222,17 +225,20 @@ class TestNormalise01:
 
 # ── build_composite ───────────────────────────────────────────────────────────
 
+
 class TestBuildComposite:
     @pytest.fixture
     def composite_df(self):
         np.random.seed(1)
         n = 100
-        return pd.DataFrame({
-            "symbol":         [f"SYM{i:03d}" for i in range(n)],
-            "value_score":    np.random.uniform(0, 1, n),
-            "quality_score":  np.random.uniform(0, 1, n),
-            "momentum_score": np.random.randn(n),
-        })
+        return pd.DataFrame(
+            {
+                "symbol": [f"SYM{i:03d}" for i in range(n)],
+                "value_score": np.random.uniform(0, 1, n),
+                "quality_score": np.random.uniform(0, 1, n),
+                "momentum_score": np.random.randn(n),
+            }
+        )
 
     def test_composite_score_column_added(self, composite_df):
         result = s02.build_composite(composite_df)
@@ -259,26 +265,31 @@ class TestBuildComposite:
 
     def test_with_some_nan_scores(self):
         n = 50
-        df = pd.DataFrame({
-            "value_score":    [np.nan if i % 5 == 0 else float(i) / n for i in range(n)],
-            "quality_score":  np.random.uniform(0, 1, n),
-            "momentum_score": np.random.randn(n),
-        })
+        df = pd.DataFrame(
+            {
+                "value_score": [np.nan if i % 5 == 0 else float(i) / n for i in range(n)],
+                "quality_score": np.random.uniform(0, 1, n),
+                "momentum_score": np.random.randn(n),
+            }
+        )
         result = s02.build_composite(df)
         assert "composite_score" in result.columns
         assert result["quintile"].notna().sum() > 0
 
     def test_all_nan_returns_nan_quintile(self):
-        df = pd.DataFrame({
-            "value_score":    [np.nan] * 10,
-            "quality_score":  [np.nan] * 10,
-            "momentum_score": [np.nan] * 10,
-        })
+        df = pd.DataFrame(
+            {
+                "value_score": [np.nan] * 10,
+                "quality_score": [np.nan] * 10,
+                "momentum_score": [np.nan] * 10,
+            }
+        )
         result = s02.build_composite(df)
         assert result["quintile"].isna().all()
 
 
 # ── price_on_or_before / price_on_or_after ────────────────────────────────────
+
 
 class TestPriceHelpers:
     @pytest.fixture
@@ -315,6 +326,7 @@ class TestPriceHelpers:
 
 # ── compute_momentum ──────────────────────────────────────────────────────────
 
+
 class TestComputeMomentum:
     @pytest.fixture
     def prices_dict(self):
@@ -349,13 +361,18 @@ class TestComputeMomentum:
 
 # ── compute_low_vol ───────────────────────────────────────────────────────────
 
+
 class TestComputeLowVol:
     @pytest.fixture
     def prices_dict(self):
         dates = pd.date_range("2019-01-01", periods=600, freq="B")
         np.random.seed(7)
-        low_vol_prices  = pd.Series(100 * np.cumprod(1 + np.random.normal(0, 0.005, 600)),  index=dates)
-        high_vol_prices = pd.Series(100 * np.cumprod(1 + np.random.normal(0, 0.03,  600)),  index=dates)
+        low_vol_prices = pd.Series(
+            100 * np.cumprod(1 + np.random.normal(0, 0.005, 600)), index=dates
+        )
+        high_vol_prices = pd.Series(
+            100 * np.cumprod(1 + np.random.normal(0, 0.03, 600)), index=dates
+        )
         return {"LOW": low_vol_prices, "HIGH": high_vol_prices}
 
     def test_returns_dict(self, prices_dict):

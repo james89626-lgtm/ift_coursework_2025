@@ -3,11 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step06_benchmark as s06
 
-
 # ── ann_stats ─────────────────────────────────────────────────────────────────
+
 
 def _rf_q(n, rate=0.005):
     """Constant quarterly rf Series of length n for test use (rate=0.005 ≈ 2% p.a.)."""
@@ -30,7 +29,7 @@ class TestAnnStats:
         # (1 + 0.05)^4 - 1 ≈ 21.55%
         s = pd.Series([0.05, 0.05, 0.05, 0.05])
         result = s06.ann_stats(s, _rf_q(len(s)))
-        expected = (1.05 ** 4) - 1
+        expected = (1.05**4) - 1
         assert result["ann_ret"] == pytest.approx(expected)
 
     def test_ann_vol_is_positive(self):
@@ -67,6 +66,7 @@ class TestAnnStats:
 
 
 # ── jensen_alpha ──────────────────────────────────────────────────────────────
+
 
 class TestJensenAlpha:
     _RF_Q = 0.005  # constant quarterly rf used to construct synthetic data
@@ -126,6 +126,7 @@ class TestJensenAlpha:
 
 # ── index_return ──────────────────────────────────────────────────────────────
 
+
 class TestIndexReturn:
     @pytest.fixture
     def price_series(self):
@@ -158,17 +159,20 @@ class TestIndexReturn:
 
 # ── build_comparison ──────────────────────────────────────────────────────────
 
+
 class TestBuildComparison:
     @pytest.fixture
     def q1_df(self):
-        return pd.DataFrame({
-            "start_date": [pd.Timestamp("2022-03-31"), pd.Timestamp("2022-06-30")],
-            "end_date":   [pd.Timestamp("2022-06-30"), pd.Timestamp("2022-09-30")],
-            "q1_gross":   [0.04, -0.02],
-            "q1_net":     [0.036, -0.024],
-            "ew_gross":   [0.03, -0.01],
-            "ew_net":     [0.026, -0.014],
-        })
+        return pd.DataFrame(
+            {
+                "start_date": [pd.Timestamp("2022-03-31"), pd.Timestamp("2022-06-30")],
+                "end_date": [pd.Timestamp("2022-06-30"), pd.Timestamp("2022-09-30")],
+                "q1_gross": [0.04, -0.02],
+                "q1_net": [0.036, -0.024],
+                "ew_gross": [0.03, -0.01],
+                "ew_net": [0.026, -0.014],
+            }
+        )
 
     @pytest.fixture
     def index_prices(self):

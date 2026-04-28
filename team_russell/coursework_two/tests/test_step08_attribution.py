@@ -3,40 +3,46 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step08_factor_attribution as s08
 
-
 # ── shared fixture ────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def attribution_df():
     """Full returns DataFrame with all three individual factor scores."""
     np.random.seed(8)
-    periods = [(pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
-                pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i))
-               for i in range(4)]
+    periods = [
+        (
+            pd.Timestamp("2022-03-31") + pd.DateOffset(months=3 * i),
+            pd.Timestamp("2022-06-30") + pd.DateOffset(months=3 * i),
+        )
+        for i in range(4)
+    ]
     rows = []
     for s, e in periods:
         for i in range(50):
             gross = np.random.uniform(-0.05, 0.12)
-            rows.append({
-                "symbol":          f"SYM{i:03d}",
-                "start_date":      s,
-                "end_date":        e,
-                "quintile":        (i // 10) + 1,
-                "composite_score": np.random.randn(),
-                "value_score":     np.random.uniform(0, 1),
-                "quality_score":   np.random.uniform(0, 1),
-                "momentum_score":  np.random.randn(),
-                "gross_return":    gross,
-                "net_return":      gross - 0.004,
-                "gics_sector":     "Technology",
-            })
+            rows.append(
+                {
+                    "symbol": f"SYM{i:03d}",
+                    "start_date": s,
+                    "end_date": e,
+                    "quintile": (i // 10) + 1,
+                    "composite_score": np.random.randn(),
+                    "value_score": np.random.uniform(0, 1),
+                    "quality_score": np.random.uniform(0, 1),
+                    "momentum_score": np.random.randn(),
+                    "gross_return": gross,
+                    "net_return": gross - 0.004,
+                    "gics_sector": "Technology",
+                }
+            )
     return pd.DataFrame(rows)
 
 
 # ── assign_single_factor_quintiles ────────────────────────────────────────────
+
 
 class TestAssignSingleFactorQuintiles:
     def test_adds_three_quintile_columns(self, attribution_df):
@@ -73,19 +79,21 @@ class TestAssignSingleFactorQuintiles:
 
     def test_fewer_than_10_valid_scores_gives_nan_quintile(self):
         """With fewer than 10 non-null factor values, quintile is set to NaN."""
-        df = pd.DataFrame({
-            "symbol":          [f"S{i}" for i in range(5)],
-            "start_date":      [pd.Timestamp("2022-03-31")] * 5,
-            "end_date":        [pd.Timestamp("2022-06-30")] * 5,
-            "quintile":        [1, 2, 3, 4, 5],
-            "composite_score": [0.5] * 5,
-            "value_score":     [0.1, 0.2, 0.3, 0.4, 0.5],  # only 5 valid
-            "quality_score":   [0.5, 0.4, 0.3, 0.2, 0.1],
-            "momentum_score":  [1.0, 0.5, 0.0, -0.5, -1.0],
-            "gross_return":    [0.02] * 5,
-            "net_return":      [0.016] * 5,
-            "gics_sector":     ["Technology"] * 5,
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": [f"S{i}" for i in range(5)],
+                "start_date": [pd.Timestamp("2022-03-31")] * 5,
+                "end_date": [pd.Timestamp("2022-06-30")] * 5,
+                "quintile": [1, 2, 3, 4, 5],
+                "composite_score": [0.5] * 5,
+                "value_score": [0.1, 0.2, 0.3, 0.4, 0.5],  # only 5 valid
+                "quality_score": [0.5, 0.4, 0.3, 0.2, 0.1],
+                "momentum_score": [1.0, 0.5, 0.0, -0.5, -1.0],
+                "gross_return": [0.02] * 5,
+                "net_return": [0.016] * 5,
+                "gics_sector": ["Technology"] * 5,
+            }
+        )
         result = s08.assign_single_factor_quintiles(df)
         # All quintile columns should be NaN since n < 10
         for col in ["value_quintile", "quality_quintile", "momentum_quintile"]:
@@ -93,6 +101,7 @@ class TestAssignSingleFactorQuintiles:
 
 
 # ── compute_portfolio_returns ─────────────────────────────────────────────────
+
 
 class TestComputePortfolioReturns:
     def test_returns_dataframe(self, attribution_df):
@@ -125,6 +134,7 @@ class TestComputePortfolioReturns:
 
 
 # ── compute_stats ─────────────────────────────────────────────────────────────
+
 
 class TestComputeStats:
     def test_returns_dataframe(self, attribution_df):

@@ -4,15 +4,15 @@ import tempfile
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")  # non-interactive backend
+import _table_utils as tu
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-import _table_utils as tu
-
-
 # ── helpers ───────────────────────────────────────────────────────────────────
+
 
 def _simple_call(tmp_path, **kwargs):
     """Call save_table_png with minimal required args, overridable via kwargs."""
@@ -28,6 +28,7 @@ def _simple_call(tmp_path, **kwargs):
 
 
 # ── TestSaveTablePng ──────────────────────────────────────────────────────────
+
 
 class TestSaveTablePng:
     def test_creates_file(self, tmp_path):

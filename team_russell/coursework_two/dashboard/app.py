@@ -9,15 +9,18 @@ Reads data directly via the DuckDB query layer (no API call needed).
 
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
-# Allow importing from api/queries.py
+# Allow importing from api/queries.py and scripts/_rf_rates.py
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
-import queries as q
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import queries as q  # noqa: E402
+from _rf_rates import mean_rf_annual, rf_quarterly_series  # noqa: E402
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -34,7 +37,7 @@ TC_RT   = 0.004
 st.sidebar.title("📊 RUSSEL Factor Strategy")
 st.sidebar.markdown(
     "**3-Factor Model**  \n"
-    "Value 40% · Quality 40% · Momentum 20%  \n"
+    "Value 35% · Quality 35% · Momentum 30%  \n"
     "Net of 0.4% round-trip transaction cost"
 )
 page = st.sidebar.radio(
@@ -101,7 +104,7 @@ if page == "🏠 Overview":
     c1.metric("Q1 Ann. Net Return", f"{kpi['q1_ann_net_return_pct']:.1f}%")
     c2.metric("Q1 Sharpe Ratio",    f"{kpi['q1_sharpe_ratio']:.3f}")
     c3.metric("Q1-Q5 Spread",       f"+{kpi['q1_q5_spread_pct']:.2f}%")
-    c4.metric("IC Hit Rate",        f"{kpi['q1_hit_rate_pct']:.0f}%")
+    c4.metric("Q1 Hit Rate",         f"{kpi['q1_hit_rate_pct']:.0f}%")
 
     st.markdown("---")
 
@@ -150,7 +153,7 @@ if page == "🏠 Overview":
     st.subheader("Q1 vs Benchmarks")
     bm_df = load_benchmark()
     if bm_df is None:
-        st.info("Benchmark data not found. Run step09_benchmark.py to generate it.")
+        st.info("Benchmark data not found. Run step06_benchmark.py to generate it.")
     else:
         bm_series = {
             "Q1 (Factor Strategy)": ("q1_net",   "#2166ac", 3),
@@ -184,13 +187,16 @@ if page == "🏠 Overview":
             "Q1 net of 0.4% round-trip transaction cost. Benchmarks net of 0.4% for comparability."
         )
 
-        # Benchmark KPI row
-        RF_ANNUAL = 0.0214  # mean 3-month T-bill yield Dec 2015–Dec 2025
+        # Benchmark KPI row — Sharpe uses time-varying 3mo T-bill per quarter
+        rf_q = rf_quarterly_series(bm_df["start_date"])
+
         def bm_stats(col):
             r = bm_df[col]
             ann = (1 + r.mean()) ** 4 - 1
             vol = r.std(ddof=1) * np.sqrt(4)
-            return ann * 100, vol * 100, (ann - RF_ANNUAL) / vol if vol else 0
+            excess = r.values - rf_q.values
+            ann_excess = float(np.mean(excess)) * 4
+            return ann * 100, vol * 100, ann_excess / vol if vol else 0
 
         b1, b2, b3, b4 = st.columns(4)
         for widget, label, col in [
@@ -218,14 +224,15 @@ elif page == "📈 Performance":
         "ann_net_return_pct":  "Ann. Net Return (%)",
         "ann_vol_pct":         "Ann. Volatility (%)",
         "sharpe_ratio":        "Sharpe Ratio",
+        "sortino_ratio":       "Sortino Ratio",
         "hit_rate_pct":        "Hit Rate (%)",
-    })[["Quintile","Periods","Ann. Net Return (%)","Ann. Volatility (%)","Sharpe Ratio","Hit Rate (%)"]]
+    })[["Quintile","Periods","Ann. Net Return (%)","Ann. Volatility (%)","Sharpe Ratio","Sortino Ratio","Hit Rate (%)"]]
 
     def highlight_q1_q5(row):
         if row["Quintile"] == 1:
-            return ["background-color: #d1e5f0"] * len(row)
+            return ["background-color: #1c3d5a; color: white"] * len(row)
         elif row["Quintile"] == 5:
-            return ["background-color: #fddbc7"] * len(row)
+            return ["background-color: #5c2010; color: white"] * len(row)
         return [""] * len(row)
 
     st.dataframe(
@@ -233,6 +240,7 @@ elif page == "📈 Performance":
             "Ann. Net Return (%)": "{:.2f}%",
             "Ann. Volatility (%)": "{:.2f}%",
             "Sharpe Ratio":        "{:.3f}",
+            "Sortino Ratio":       "{:.3f}",
             "Hit Rate (%)":        "{:.1f}%",
         }),
         use_container_width=True, hide_index=True,
@@ -323,8 +331,8 @@ elif page == "🔬 IC Analysis":
 
     def colour_ic(row):
         if row["IC (%)"] > 0:
-            return ["background-color: #d1e5f0"] * len(row)
-        return ["background-color: #fddbc7"] * len(row)
+            return ["background-color: #1c3d5a; color: white"] * len(row)
+        return ["background-color: #5c2010; color: white"] * len(row)
 
     st.dataframe(
         display_ic.style.apply(colour_ic, axis=1).format({
@@ -375,6 +383,7 @@ elif page == "🔍 Stock Browser":
             "composite_score":  "Composite",
             "value_score":      "Value",
             "quality_score":    "Quality",
+            "momentum_score":   "Momentum",
             "gross_return_pct": "Gross Ret (%)",
             "net_return_pct":   "Net Ret (%)",
         }
@@ -385,6 +394,7 @@ elif page == "🔍 Stock Browser":
                 "Composite":    "{:.4f}",
                 "Value":        "{:.4f}",
                 "Quality":      "{:.4f}",
+                "Momentum":     "{:.4f}",
                 "Gross Ret (%)":"{:+.2f}%",
                 "Net Ret (%)":  "{:+.2f}%",
             }),

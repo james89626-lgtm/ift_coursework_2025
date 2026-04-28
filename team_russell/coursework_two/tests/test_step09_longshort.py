@@ -3,11 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 import step09_long_short as s09
 
-
 # ── shared fixture ────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def raw_df():
@@ -16,16 +15,19 @@ def raw_df():
     n = 8
     dates_start = pd.date_range("2022-03-31", periods=n, freq="QE")
     dates_end = pd.date_range("2022-06-30", periods=n, freq="QE")
-    return pd.DataFrame({
-        "start_date": dates_start,
-        "end_date":   dates_end,
-        "q1_gross":   np.random.uniform(-0.05, 0.12, n),
-        "q5_gross":   np.random.uniform(-0.05, 0.12, n),
-        "bm_gross":   np.random.uniform(-0.03, 0.10, n),
-    })
+    return pd.DataFrame(
+        {
+            "start_date": dates_start,
+            "end_date": dates_end,
+            "q1_gross": np.random.uniform(-0.05, 0.12, n),
+            "q5_gross": np.random.uniform(-0.05, 0.12, n),
+            "bm_gross": np.random.uniform(-0.03, 0.10, n),
+        }
+    )
 
 
 # ── build_ls ──────────────────────────────────────────────────────────────────
+
 
 class TestBuildLs:
     def test_returns_dataframe(self, raw_df):
@@ -67,13 +69,15 @@ class TestBuildLs:
 
     def test_q5_outperforming_q1_gives_negative_ls(self):
         # If Q5 rises a lot, short leg loses money → negative L/S return
-        df = pd.DataFrame({
-            "start_date": [pd.Timestamp("2022-03-31")],
-            "end_date":   [pd.Timestamp("2022-06-30")],
-            "q1_gross":   [0.01],
-            "q5_gross":   [0.15],   # Q5 strongly outperforms
-            "bm_gross":   [0.08],
-        })
+        df = pd.DataFrame(
+            {
+                "start_date": [pd.Timestamp("2022-03-31")],
+                "end_date": [pd.Timestamp("2022-06-30")],
+                "q1_gross": [0.01],
+                "q5_gross": [0.15],  # Q5 strongly outperforms
+                "bm_gross": [0.08],
+            }
+        )
         result = s09.build_ls(df)
         assert result.iloc[0]["ls_return"] < 0
 
@@ -84,6 +88,7 @@ def _rf_q(n, rate=0.005):
 
 
 # ── ann_stats ─────────────────────────────────────────────────────────────────
+
 
 class TestLsAnnStats:
     def test_returns_dict(self):
@@ -125,7 +130,7 @@ class TestLsAnnStats:
     def test_ann_ret_formula(self):
         s = pd.Series([0.05, 0.05, 0.05, 0.05])
         result = s09.ann_stats(s, _rf_q(len(s)))
-        expected = (1.05 ** 4) - 1
+        expected = (1.05**4) - 1
         assert result["ann_ret"] == pytest.approx(expected)
 
     def test_sortino_with_mixed_returns(self):
