@@ -12,6 +12,28 @@ SCRIPTS = Path(__file__).parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 
+# ── Output isolation ──────────────────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _redirect_output_paths(tmp_path, monkeypatch):
+    """Redirect all CSV and chart writes to tmp_path for every test.
+
+    Prevents test runs from overwriting real results/ files (e.g. ic_analysis.csv).
+    monkeypatch restores the original module-level values automatically after each test.
+    """
+    import step03_ic_analysis as s03
+    import step04_turnover as s04
+    import step05_buffer_zone as s05
+    import step06_benchmark as s06
+    import step08_factor_attribution as s08
+    import step09_long_short as s09
+
+    for mod in [s03, s04, s05, s06, s08, s09]:
+        monkeypatch.setattr(mod, "RESULTS", tmp_path)
+        monkeypatch.setattr(mod, "CHARTS", tmp_path)
+
+
 # ── Shared DataFrames ─────────────────────────────────────────────────────────
 
 
