@@ -54,30 +54,29 @@ sys.path.insert(0, str(SCRIPTS))
 PIPELINE = [
     # ── PHASE 1: Data Build ──────────────────────────────────────────────────
     # ("01", "step01_wrds_pull",     "build"),  # needs WRDS credentials
-    ("02", "step02_extend_2015",   "build"),
-
+    ("02", "step02_extend_2015", "build"),
     # ── PHASE 2: Analysis ────────────────────────────────────────────────────
-    ("03", "step03_ic_analysis",       "analysis"),
-    ("04", "step04_turnover",          "analysis"),
-    ("05", "step05_buffer_zone",       "analysis"),
-    ("06", "step06_benchmark",         "analysis"),
-    ("07", "step07_final_charts",      "analysis"),
-    ("08", "step08_factor_attribution","analysis"),
-    ("09", "step09_long_short",        "analysis"),
+    ("03", "step03_ic_analysis", "analysis"),
+    ("04", "step04_turnover", "analysis"),
+    ("05", "step05_buffer_zone", "analysis"),
+    ("06", "step06_benchmark", "analysis"),
+    ("07", "step07_final_charts", "analysis"),
+    ("08", "step08_factor_attribution", "analysis"),
+    ("09", "step09_long_short", "analysis"),
 ]
 
 # Charts expected in results/charts/ after a full run
 EXPECTED_CHARTS = [
-    ("01_10year_nav.png",            "PRIMARY: 10-year quintile NAV"),
-    ("02_q1_vs_q5.png",              "Q1 vs Q5 all quintiles"),
-    ("03_ic_per_period.png",         "IC per quarter (40 periods)"),
-    ("04_benchmark_comparison.png",  "Q1 vs SPY / MSCI World / ACWI"),
-    ("05_buffer_zone.png",           "Buffer zone robustness test"),
-    ("06_turnover_per_period.png",   "Quarterly turnover bar chart"),
-    ("07_sector_active_weights.png",    "Sector active weights vs universe"),
+    ("01_10year_nav.png", "PRIMARY: 10-year quintile NAV"),
+    ("02_q1_vs_q5.png", "Q1 vs Q5 all quintiles"),
+    ("03_ic_per_period.png", "IC per quarter (40 periods)"),
+    ("04_benchmark_comparison.png", "Q1 vs SPY / MSCI World / ACWI"),
+    ("05_buffer_zone.png", "Buffer zone robustness test"),
+    ("06_turnover_per_period.png", "Quarterly turnover bar chart"),
+    ("07_sector_active_weights.png", "Sector active weights vs universe"),
     ("07c_q1_annual_returns_table.png", "Long-only Q1 annual return by year (2016–2025)"),
-    ("08_factor_attribution_nav.png",   "Factor attribution NAV"),
-    ("09_factor_attribution_bar.png","Factor attribution per-quarter bars"),
+    ("08_factor_attribution_nav.png", "Factor attribution NAV"),
+    ("09_factor_attribution_bar.png", "Factor attribution per-quarter bars"),
     ("10_long_short_cumulative.png", "Long-short vs long-only NAV"),
 ]
 
@@ -90,6 +89,7 @@ def run_step(number: str, module_name: str) -> bool:
     t0 = time.time()
     try:
         import importlib
+
         mod = importlib.import_module(module_name)
         mod.main()
         elapsed = time.time() - t0

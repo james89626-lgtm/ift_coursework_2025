@@ -9,6 +9,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.5.1] — 2026-05-01
+
+### Fixed
+- `dashboard/app.py`: removed unused `mean_rf_annual` import (F401).
+- `scripts/step01_wrds_pull.py`: removed unused `os` import (F401); converted two
+  bare f-strings (no placeholders) to plain strings (F541).
+- `.flake8`: added `scripts/test_sw_full_analysis.py` and `scripts/test_score_weighting.py`
+  to `exclude` list (exploratory scripts, not part of the submission pipeline).
+
+### Changed
+- `black --line-length 100` and `isort` applied to `main.py`, `api/queries.py`,
+  `dashboard/app.py`, and `scripts/step01_wrds_pull.py` — zero flake8 violations
+  across all pipeline and API/dashboard files.
+
+---
+
 ## [0.5.0] — 2026-04-28
 
 ### Fixed
